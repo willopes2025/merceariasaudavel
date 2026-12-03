@@ -82,7 +82,7 @@ export class HrService {
 
   async schedules(ctx: RequestContext): Promise<WorkSchedule[]> {
     const rows = await this.prisma.workSchedule.findMany({ where: { tenantId: ctx.tenantId }, orderBy: { name: 'asc' } });
-    return rows.map((r) => ({ id: r.id, name: r.name, days: r.days as unknown as (Shift | null)[], tolerancePunch: r.tolerancePunch, toleranceDay: r.toleranceDay, active: r.active }));
+    return rows.map((r) => ({ id: r.id, name: r.name, days: r.days as unknown as (Shift | null)[], cycleStart: day(r.cycleStart), tolerancePunch: r.tolerancePunch, toleranceDay: r.toleranceDay, active: r.active }));
   }
 
   async saveSchedule(ctx: RequestContext, id: string | null, d: ScheduleInput) {
@@ -90,9 +90,13 @@ export class HrService {
       if (!t) continue;
       if (!!t.saidaIntervalo !== !!t.voltaIntervalo) throw new DomainError('SHIFT_BREAK', 'Informe a saída e a volta do intervalo (ou deixe as duas vazias).');
     }
+    if (d.days.length > 7) {
+      if (!d.cycleStart) throw new DomainError('CYCLE_START', 'Escala de mais de uma semana: informe o domingo em que começa a semana 1.');
+      if (new Date(`${d.cycleStart}T12:00:00Z`).getUTCDay() !== 0) throw new DomainError('CYCLE_START', 'O início do ciclo precisa ser um domingo.');
+    }
     const repetida = await this.prisma.workSchedule.findFirst({ where: { tenantId: ctx.tenantId, name: d.name, ...(id ? { NOT: { id } } : {}) } });
     if (repetida) throw new ConflictError('SCHEDULE_NAME', 'Já existe uma escala com esse nome.');
-    const data = { name: d.name, days: d.days as unknown as Prisma.InputJsonValue, tolerancePunch: d.tolerancePunch, toleranceDay: d.toleranceDay, active: d.active };
+    const data = { name: d.name, days: d.days as unknown as Prisma.InputJsonValue, cycleStart: d.days.length > 7 && d.cycleStart ? asDate(d.cycleStart) : null, tolerancePunch: d.tolerancePunch, toleranceDay: d.toleranceDay, active: d.active };
     if (id) {
       const r = await this.prisma.workSchedule.updateMany({ where: { id, tenantId: ctx.tenantId }, data });
       if (!r.count) throw new NotFoundError('escala', id);
@@ -114,15 +118,21 @@ export class HrService {
   }
 
   async holidays(ctx: RequestContext, year: number) {
-    const extras = await this.prisma.holiday.findMany({ where: { tenantId: ctx.tenantId, date: { gte: asDate(`${year}-01-01`), lte: asDate(`${year}-12-31`) } } });
+    const extras = await this.prisma.holiday.findMany({ where: { tenantId: ctx.tenantId, OR: [{ date: { gte: asDate(`${year}-01-01`), lte: asDate(`${year}-12-31`) } }, { recurring: true }] } });
+    const doAno = new Map<string, { id: string | null; date: string; name: string; national: boolean; recurring: boolean }>();
+    for (const f of extras.sort((a, b) => Number(a.recurring) - Number(b.recurring))) {
+      const data = f.recurring ? `${year}-${day(f.date)!.slice(5)}` : day(f.date)!;
+      if (!doAno.has(data) || !f.recurring) doAno.set(data, { id: f.id, date: data, name: f.name, national: false, recurring: f.recurring });
+    }
     return [
-      ...feriadosNacionais(year).filter((f) => !/facultativo/.test(f.nome)).map((f) => ({ id: null as string | null, date: f.data, name: f.nome, national: true })),
-      ...extras.map((f) => ({ id: f.id as string | null, date: day(f.date)!, name: f.name, national: false })),
+      ...feriadosNacionais(year).filter((f) => !/facultativo/.test(f.nome)).map((f) => ({ id: null as string | null, date: f.data, name: f.nome, national: true, recurring: true })),
+      ...doAno.values(),
     ].sort((a, b) => a.date.localeCompare(b.date));
   }
 
-  async saveHoliday(ctx: RequestContext, d: { date: string; name: string }) {
-    const r = await this.prisma.holiday.upsert({ where: { tenantId_date: { tenantId: ctx.tenantId, date: asDate(d.date) } }, create: { tenantId: ctx.tenantId, date: asDate(d.date), name: d.name }, update: { name: d.name } });
+  async saveHoliday(ctx: RequestContext, d: { date: string; name: string; recurring?: boolean }) {
+    const recurring = d.recurring ?? false;
+    const r = await this.prisma.holiday.upsert({ where: { tenantId_date: { tenantId: ctx.tenantId, date: asDate(d.date) } }, create: { tenantId: ctx.tenantId, date: asDate(d.date), name: d.name, recurring }, update: { name: d.name, recurring } });
     return { id: r.id };
   }
 
@@ -152,6 +162,7 @@ export class HrService {
       admission: day(e.admission)!,
       dismissal: day(e.dismissal),
       contract: e.contract as Employee['contract'],
+      experienceEnd: day(e.experienceEnd),
       salary: Number(e.salary),
       payDay: e.payDay,
       pixKey: e.pixKey,
@@ -191,6 +202,8 @@ export class HrService {
       admission: asDate(d.admission),
       dismissal: d.dismissal ? asDate(d.dismissal) : null,
       contract: d.contract,
+      // Experiência sem data: 90 dias contando a admissão (o máximo da CLT).
+      experienceEnd: d.contract === 'experiencia' ? asDate(d.experienceEnd ?? addDays(d.admission, 89)) : null,
       salary: d.salary,
       payDay: d.payDay,
       pixKey: d.pixKey ?? null,
@@ -328,10 +341,14 @@ export class HrService {
   // ───────────── Espelho ─────────────
 
   private async feriados(tenantId: string, de: string, ate: string) {
-    const extras = await this.prisma.holiday.findMany({ where: { tenantId, date: { gte: asDate(de), lte: asDate(ate) } } });
+    const extras = await this.prisma.holiday.findMany({ where: { tenantId, OR: [{ date: { gte: asDate(de), lte: asDate(ate) } }, { recurring: true }] } });
     const mapa = new Map<string, string>();
-    for (const a of [...new Set([de.slice(0, 4), ate.slice(0, 4)])].map(Number)) for (const f of feriadosNacionais(a)) if (!/facultativo/.test(f.nome)) mapa.set(f.data, f.nome);
-    for (const f of extras) mapa.set(day(f.date)!, f.name);
+    const anos = [...new Set([de.slice(0, 4), ate.slice(0, 4)])].map(Number);
+    for (const a of anos) for (const f of feriadosNacionais(a)) if (!/facultativo/.test(f.nome)) mapa.set(f.data, f.nome);
+    for (const f of extras) {
+      const datas = f.recurring ? anos.map((a) => `${a}-${day(f.date)!.slice(5)}`) : [day(f.date)!];
+      for (const x of datas) if (x >= de && x <= ate) mapa.set(x, f.name);
+    }
     return mapa;
   }
 
@@ -381,7 +398,7 @@ export class HrService {
     for (const data of dias) {
       const semana = new Date(`${data}T12:00:00Z`).getUTCDay();
       const fora = data < admissao || (demissao && data > demissao) || data > h;
-      const turno = fora ? null : (turnos[semana] ?? null);
+      const turno = fora ? null : turnoDoDia(turnos, escala?.cycleStart ?? null, data);
       const oc = ocorrencias.find((o) => day(o.from)! <= data && day(o.to)! >= data);
       const abona = !!oc && (OCCURRENCE_TYPES[oc.type]?.excused ?? false);
       const brutas = porDia.get(data) ?? [];
@@ -532,7 +549,8 @@ export class HrService {
     const agoraMin = Number(agora.slice(0, 2)) * 60 + Number(agora.slice(3));
     return fs.map((f) => {
       const minhas = regs.filter((r) => r.employeeId === f.id);
-      const turno = ((escalas.find((e) => e.id === f.scheduleId)?.days as unknown as (Shift | null)[] | undefined) ?? [])[semana] ?? null;
+      const esc = escalas.find((e) => e.id === f.scheduleId);
+      const turno = turnoDoDia((esc?.days as unknown as (Shift | null)[] | undefined) ?? [], esc?.cycleStart ?? null, h);
       const oc = ocs.find((o) => o.employeeId === f.id);
       const entrada = turno ? Number(turno.entrada.slice(0, 2)) * 60 + Number(turno.entrada.slice(3)) : null;
       const status = oc ? (OCCURRENCE_TYPES[oc.type]?.name ?? oc.type) : minhas.length ? (minhas.length % 2 === 1 ? 'trabalhando' : 'saiu') : turno && entrada !== null && agoraMin > entrada + 10 ? 'atrasado' : turno ? 'ainda não chegou' : 'folga';
@@ -574,4 +592,21 @@ export class HrService {
     await this.audit.record(ctx, 'hr.payroll', 'payable', null, { month, contas: criadas, total });
     return { created: criadas, total, skipped: fs.length - criadas };
   }
+}
+
+
+/**
+ * Turno de um dia na escala. Escala semanal: o dia da semana. Escala em ciclo (folga em rodízio, 2 a 4 semanas):
+ * conta as semanas desde o domingo de início e usa a semana do ciclo correspondente.
+ */
+export function turnoDoDia<T>(days: Array<T | null>, cycleStart: Date | null, iso: string): T | null {
+  if (!days.length) return null;
+  const dia = new Date(`${iso}T12:00:00Z`);
+  const semana = dia.getUTCDay();
+  const semanas = Math.max(1, Math.floor(days.length / 7));
+  if (semanas === 1 || !cycleStart) return days[semana] ?? null;
+  const ini = new Date(`${cycleStart.toISOString().slice(0, 10)}T12:00:00Z`);
+  const n = Math.floor((dia.getTime() - ini.getTime()) / (7 * 86_400_000));
+  const k = ((n % semanas) + semanas) % semanas;
+  return days[k * 7 + semana] ?? null;
 }

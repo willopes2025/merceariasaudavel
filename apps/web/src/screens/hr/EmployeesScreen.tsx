@@ -7,8 +7,8 @@ import { formatDay } from '../../components/format';
 
 const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 type Aba = 'pessoas' | 'escalas' | 'ponto';
-type Form = { id: string | null; name: string; cpf: string; role: string; phone: string; email: string; birthDate: string; admission: string; dismissal: string; contract: ContractType; salary: string; payDay: string; pixKey: string; commissionPct: string; storeId: string; userId: string; scheduleId: string; clocks: boolean; pin: string; notes: string; active: boolean; hasPin: boolean };
-const vazio: Form = { id: null, name: '', cpf: '', role: '', phone: '', email: '', birthDate: '', admission: todayBR(), dismissal: '', contract: 'clt', salary: '', payDay: '5', pixKey: '', commissionPct: '', storeId: '', userId: '', scheduleId: '', clocks: true, pin: '', notes: '', active: true, hasPin: false };
+type Form = { id: string | null; name: string; cpf: string; role: string; phone: string; email: string; birthDate: string; admission: string; dismissal: string; contract: ContractType; experienceEnd: string; salary: string; payDay: string; pixKey: string; commissionPct: string; storeId: string; userId: string; scheduleId: string; clocks: boolean; pin: string; notes: string; active: boolean; hasPin: boolean };
+const vazio: Form = { id: null, name: '', cpf: '', role: '', phone: '', email: '', birthDate: '', admission: todayBR(), dismissal: '', contract: 'clt', experienceEnd: '', salary: '', payDay: '5', pixKey: '', commissionPct: '', storeId: '', userId: '', scheduleId: '', clocks: true, pin: '', notes: '', active: true, hasPin: false };
 
 /** Funcionários: cadastro, escalas de trabalho e as regras do ponto. */
 export function EmployeesScreen() {
@@ -32,7 +32,7 @@ function Pessoas() {
   const [form, setForm] = useState<Form | null>(null);
   const [inativos, setInativos] = useState(false);
   const lista = (q.data ?? []).filter((e) => inativos || e.active);
-  const editar = (e: Employee) => setForm({ id: e.id, name: e.name, cpf: e.cpf ?? '', role: e.role ?? '', phone: e.phone ?? '', email: e.email ?? '', birthDate: e.birthDate ?? '', admission: e.admission, dismissal: e.dismissal ?? '', contract: e.contract, salary: e.salary ? String(e.salary).replace('.', ',') : '', payDay: String(e.payDay), pixKey: e.pixKey ?? '', commissionPct: e.commissionPct ? String(e.commissionPct).replace('.', ',') : '', storeId: e.storeId ?? '', userId: e.userId ?? '', scheduleId: e.scheduleId ?? '', clocks: e.clocks, pin: '', notes: e.notes ?? '', active: e.active, hasPin: e.hasPin });
+  const editar = (e: Employee) => setForm({ id: e.id, name: e.name, cpf: e.cpf ?? '', role: e.role ?? '', phone: e.phone ?? '', email: e.email ?? '', birthDate: e.birthDate ?? '', admission: e.admission, dismissal: e.dismissal ?? '', contract: e.contract, experienceEnd: e.experienceEnd ?? '', salary: e.salary ? String(e.salary).replace('.', ',') : '', payDay: String(e.payDay), pixKey: e.pixKey ?? '', commissionPct: e.commissionPct ? String(e.commissionPct).replace('.', ',') : '', storeId: e.storeId ?? '', userId: e.userId ?? '', scheduleId: e.scheduleId ?? '', clocks: e.clocks, pin: '', notes: e.notes ?? '', active: e.active, hasPin: e.hasPin });
   return (
     <>
       <div className="flex items-center gap-3">
@@ -51,7 +51,7 @@ function Pessoas() {
                 <tr key={e.id} className={e.active ? '' : 'opacity-60'}>
                   <td><div className="font-medium">{e.name}</div><div className="text-xs text-ink-soft">{[e.storeName, e.phone, e.userName && `login: ${e.userName}`].filter(Boolean).join(' · ')}</div></td>
                   <td>{e.role ?? '—'}</td>
-                  <td>{CONTRACT_TYPES[e.contract]}</td>
+                  <td>{CONTRACT_TYPES[e.contract]}{e.contract === 'experiencia' && e.experienceEnd && <div className={`text-xs ${e.experienceEnd <= todayBR() ? 'text-red-600' : 'text-ink-soft'}`}>até {e.experienceEnd.split('-').reverse().join('/')}</div>}</td>
                   <td className="tabular-nums">{formatDay(e.admission)}{e.dismissal && <div className="text-xs text-red-700">desligado {formatDay(e.dismissal)}</div>}</td>
                   <td>{e.scheduleName ?? <span className="text-amber-700">sem escala</span>}</td>
                   <td className="text-sm">{!e.clocks ? 'não bate' : e.userId && e.hasPin ? 'login e PIN' : e.userId ? 'pelo login' : e.hasPin ? 'PIN na loja' : <span className="text-amber-700">falta PIN ou login</span>}</td>
@@ -75,7 +75,7 @@ function EditarPessoa({ form, onClose, onDone }: { form: Form; onClose: () => vo
   const users = useQuery({ queryKey: ['users', 'rh'], queryFn: () => api<Array<{ id: string; name: string; active: boolean }>>('/users'), enabled: can('user.manage') });
   const set = (k: keyof Form) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const salvar = useMutation({
-    mutationFn: () => api(f.id ? `/hr/employees/${f.id}` : '/hr/employees', { method: f.id ? 'PUT' : 'POST', json: { name: f.name, cpf: f.cpf || null, role: f.role || null, phone: f.phone || null, email: f.email || null, birthDate: f.birthDate || null, admission: f.admission, dismissal: f.dismissal || null, contract: f.contract, salary: f.salary || '0', payDay: f.payDay, pixKey: f.pixKey || null, commissionPct: f.commissionPct || '0', storeId: f.storeId || null, userId: f.userId || null, scheduleId: f.scheduleId || null, clocks: f.clocks, pin: f.pin || null, notes: f.notes || null, active: f.active } }),
+    mutationFn: () => api(f.id ? `/hr/employees/${f.id}` : '/hr/employees', { method: f.id ? 'PUT' : 'POST', json: { name: f.name, cpf: f.cpf || null, role: f.role || null, phone: f.phone || null, email: f.email || null, birthDate: f.birthDate || null, admission: f.admission, dismissal: f.dismissal || null, contract: f.contract, experienceEnd: f.contract === 'experiencia' ? f.experienceEnd || null : null, salary: f.salary || '0', payDay: f.payDay, pixKey: f.pixKey || null, commissionPct: f.commissionPct || '0', storeId: f.storeId || null, userId: f.userId || null, scheduleId: f.scheduleId || null, clocks: f.clocks, pin: f.pin || null, notes: f.notes || null, active: f.active } }),
     onSuccess: onDone,
   });
   return (
@@ -86,6 +86,7 @@ function EditarPessoa({ form, onClose, onDone }: { form: Form; onClose: () => vo
           <Field label="CPF"><input className="input" inputMode="numeric" value={f.cpf} onChange={set('cpf')} /></Field>
           <Field label="Cargo"><input className="input" value={f.role} onChange={set('role')} placeholder="Ex.: Atendente" /></Field>
           <Field label="Vínculo"><select className="input" value={f.contract} onChange={set('contract')}>{Object.entries(CONTRACT_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+          {f.contract === 'experiencia' && <Field label="Fim da experiência" hint="Em branco: 90 dias contando a admissão. O sino avisa 10 dias antes."><input type="date" className="input" value={f.experienceEnd} onChange={set('experienceEnd')} /></Field>}
           <Field label="Celular"><input className="input" inputMode="tel" value={f.phone} onChange={set('phone')} /></Field>
           <Field label="E-mail"><input className="input" value={f.email} onChange={set('email')} /></Field>
           <Field label="Nascimento"><input type="date" className="input" value={f.birthDate} onChange={set('birthDate')} /></Field>
@@ -126,12 +127,17 @@ function Escalas() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['rh', 'escalas'], queryFn: () => api<WorkSchedule[]>('/hr/schedules') });
   const [f, setF] = useState<(Omit<WorkSchedule, 'id'> & { id: string | null }) | null>(null);
-  const salvar = useMutation({ mutationFn: () => api(f!.id ? `/hr/schedules/${f!.id}` : '/hr/schedules', { method: f!.id ? 'PUT' : 'POST', json: { name: f!.name, days: f!.days, tolerancePunch: f!.tolerancePunch, toleranceDay: f!.toleranceDay, active: f!.active } }), onSuccess: () => { setF(null); qc.invalidateQueries({ queryKey: ['rh'] }); } });
-  const resumo = (e: WorkSchedule) => DIAS.map((d, i) => (e.days[i] ? `${d.slice(0, 3)} ${e.days[i]!.entrada}–${e.days[i]!.saida}` : null)).filter(Boolean).join(' · ');
+  const salvar = useMutation({ mutationFn: () => api(f!.id ? `/hr/schedules/${f!.id}` : '/hr/schedules', { method: f!.id ? 'PUT' : 'POST', json: { name: f!.name, days: f!.days, cycleStart: f!.days.length > 7 ? f!.cycleStart || null : null, tolerancePunch: f!.tolerancePunch, toleranceDay: f!.toleranceDay, active: f!.active } }), onSuccess: () => { setF(null); qc.invalidateQueries({ queryKey: ['rh'] }); } });
+  const resumo = (e: WorkSchedule) =>
+    e.days.length > 7
+      ? `Rodízio de ${e.days.length / 7} semanas desde ${(e.cycleStart ?? '').split('-').reverse().join('/')} · ${e.days.filter(Boolean).length} dias de trabalho no ciclo`
+      : DIAS.map((d, i) => (e.days[i] ? `${d.slice(0, 3)} ${e.days[i]!.entrada}–${e.days[i]!.saida}` : null)).filter(Boolean).join(' · ');
+  const semanas = f ? f.days.length / 7 : 1;
+  const mudarSemanas = (n: number) => f && setF({ ...f, days: Array.from({ length: n * 7 }, (_, i) => f.days[i] ?? f.days[i % 7] ?? null), cycleStart: n > 1 ? f.cycleStart ?? null : null });
   const mudar = (i: number, campo: keyof Shift, v: string) => setF({ ...f!, days: f!.days.map((t, n) => (n === i && t ? { ...t, [campo]: v || null } : t)) });
   return (
     <>
-      <div className="flex justify-end"><button className="btn-primary" onClick={() => setF({ id: null, name: '', days: [null, comercial, comercial, comercial, comercial, comercial, { entrada: '08:00', saida: '12:00' }], tolerancePunch: 5, toleranceDay: 10, active: true })}>Nova escala</button></div>
+      <div className="flex justify-end"><button className="btn-primary" onClick={() => setF({ id: null, name: '', days: [null, comercial, comercial, comercial, comercial, comercial, { entrada: '08:00', saida: '12:00' }], cycleStart: null, tolerancePunch: 5, toleranceDay: 10, active: true })}>Nova escala</button></div>
       <ErrorBox error={q.error} />
       <div className="space-y-2">
         {q.isLoading ? <Loading /> : !q.data?.length ? <div className="card"><Empty>Nenhuma escala. Crie a primeira (ex.: "Comercial" ou "Turno da tarde") e ligue aos funcionários.</Empty></div> : q.data.map((e) => (
@@ -145,14 +151,26 @@ function Escalas() {
         <Drawer title={f.id ? 'Editar escala' : 'Nova escala'} onClose={() => setF(null)} wide>
           <div className="space-y-4">
             <Field label="Nome"><input className="input max-w-sm" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Ex.: Comercial" autoFocus /></Field>
+            <div className="flex flex-wrap items-end gap-3">
+              <Field label="Tipo" hint="Folga que muda de dia a cada semana (ex.: 5x2 em rodízio): use 2 a 4 semanas.">
+                <select className="input w-56" value={semanas} onChange={(e) => mudarSemanas(Number(e.target.value))}>
+                  <option value={1}>Igual toda semana</option>
+                  <option value={2}>Rodízio de 2 semanas</option>
+                  <option value={3}>Rodízio de 3 semanas</option>
+                  <option value={4}>Rodízio de 4 semanas</option>
+                </select>
+              </Field>
+              {semanas > 1 && <Field label="Semana 1 começa no domingo"><input type="date" className="input w-44" value={f.cycleStart ?? ''} onChange={(e) => setF({ ...f, cycleStart: e.target.value || null })} /></Field>}
+            </div>
             <table className="table">
               <thead><tr><th>Dia</th><th>Trabalha</th><th>Entrada</th><th>Sai p/ intervalo</th><th>Volta</th><th>Saída</th></tr></thead>
               <tbody>
-                {DIAS.map((d, i) => {
+                {f.days.map((_, i) => {
                   const t = f.days[i];
+                  const d = DIAS[i % 7]!;
                   return (
-                    <tr key={d}>
-                      <td>{d}</td>
+                    <tr key={i} className={semanas > 1 && i % 7 === 0 ? 'border-t-2 border-slate-300' : ''}>
+                      <td>{semanas > 1 ? `S${Math.floor(i / 7) + 1} · ` : ''}{d}</td>
                       <td><input type="checkbox" aria-label={`Trabalha ${d}`} checked={!!t} onChange={(e) => setF({ ...f, days: f.days.map((x, n) => (n === i ? (e.target.checked ? comercial : null) : x)) })} /></td>
                       {(['entrada', 'saidaIntervalo', 'voltaIntervalo', 'saida'] as const).map((c) => <td key={c}>{t && <input type="time" className="input w-28" aria-label={`${c} ${d}`} value={t[c] ?? ''} onChange={(e) => mudar(i, c, e.target.value)} />}</td>)}
                     </tr>
@@ -181,15 +199,15 @@ function RegrasPonto() {
   const cfg = useQuery({ queryKey: ['rh', 'config'], queryFn: () => api<HrConfig>('/hr/config') });
   const locais = useQuery({ queryKey: ['rh', 'locais'], queryFn: () => api<Local[]>('/hr/places') });
   const ano = Number(todayBR().slice(0, 4));
-  const feriados = useQuery({ queryKey: ['rh', 'feriados', ano], queryFn: () => api<Array<{ id: string | null; date: string; name: string; national: boolean }>>(`/hr/holidays?year=${ano}`) });
+  const feriados = useQuery({ queryKey: ['rh', 'feriados', ano], queryFn: () => api<Array<{ id: string | null; date: string; name: string; national: boolean; recurring: boolean }>>(`/hr/holidays?year=${ano}`) });
   const atualizar = () => qc.invalidateQueries({ queryKey: ['rh'] });
   const salvarCfg = useMutation({ mutationFn: (d: HrConfig) => api('/hr/config', { method: 'PUT', json: d }), onSuccess: atualizar });
   const [local, setLocal] = useState({ name: '', latitude: '', longitude: '', radiusM: '150' });
   const [erroGps, setErroGps] = useState<string | null>(null);
   const salvarLocal = useMutation({ mutationFn: () => api('/hr/places', { method: 'POST', json: { name: local.name, latitude: Number(local.latitude), longitude: Number(local.longitude), radiusM: Number(local.radiusM) } }), onSuccess: () => { setLocal({ name: '', latitude: '', longitude: '', radiusM: '150' }); atualizar(); } });
   const mudarLocal = useMutation({ mutationFn: (l: Local) => api(`/hr/places/${l.id}`, { method: 'PUT', json: { name: l.name, latitude: l.latitude, longitude: l.longitude, radiusM: l.radiusM, active: !l.active } }), onSuccess: atualizar });
-  const [fer, setFer] = useState({ date: '', name: '' });
-  const salvarFer = useMutation({ mutationFn: () => api('/hr/holidays', { method: 'POST', json: fer }), onSuccess: () => { setFer({ date: '', name: '' }); atualizar(); } });
+  const [fer, setFer] = useState({ date: '', name: '', recurring: true });
+  const salvarFer = useMutation({ mutationFn: () => api('/hr/holidays', { method: 'POST', json: fer }), onSuccess: () => { setFer({ date: '', name: '', recurring: true }); atualizar(); } });
   const apagarFer = useMutation({ mutationFn: (id: string) => api(`/hr/holidays/${id}`, { method: 'DELETE' }), onSuccess: atualizar });
   const aqui = () => navigator.geolocation?.getCurrentPosition((p) => { setErroGps(null); setLocal((l) => ({ ...l, latitude: p.coords.latitude.toFixed(6), longitude: p.coords.longitude.toFixed(6) })); }, () => setErroGps('Não consegui pegar a localização. Libere no navegador.'), { enableHighAccuracy: true, timeout: 10000 });
   if (cfg.isLoading) return <Loading />;
@@ -232,6 +250,7 @@ function RegrasPonto() {
         <div className="flex gap-2">
           <input type="date" className="input w-40" value={fer.date} onChange={(e) => setFer({ ...fer, date: e.target.value })} />
           <input className="input" placeholder="Nome do feriado" value={fer.name} onChange={(e) => setFer({ ...fer, name: e.target.value })} />
+          <label className="flex items-center gap-1 whitespace-nowrap text-sm"><input type="checkbox" checked={fer.recurring} onChange={(e) => setFer({ ...fer, recurring: e.target.checked })} /> todo ano</label>
           <button className="btn-primary" disabled={!fer.date || fer.name.trim().length < 2 || salvarFer.isPending} onClick={() => salvarFer.mutate()}>Adicionar</button>
         </div>
         <ErrorBox error={salvarFer.error} />
@@ -240,7 +259,7 @@ function RegrasPonto() {
             <div key={f.date + f.name} className="flex items-center gap-2">
               <span className="w-24 tabular-nums">{formatDay(f.date)}</span>
               <span className="flex-1">{f.name}</span>
-              {f.national ? <span className="text-xs text-ink-soft">nacional</span> : <button className="text-xs text-ink-soft hover:text-red-600" onClick={() => f.id && apagarFer.mutate(f.id)}>remover</button>}
+              {f.national ? <span className="text-xs text-ink-soft">nacional</span> : <>{f.recurring && <span className="text-xs text-ink-soft">todo ano</span>}<button className="text-xs text-ink-soft hover:text-red-600" onClick={() => f.id && apagarFer.mutate(f.id)}>remover</button></>}
             </div>
           ))}
         </div>

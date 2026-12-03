@@ -37,7 +37,10 @@ await check('plano de contas padrão, conta nova dentro de um grupo e validaçõ
   const plano = ok(await call('/chart-accounts', { token: owner }));
   assert.ok(plano.find((c) => c.code === '5.2.1' && !c.group));
   assert.ok(plano.find((c) => c.code === '5.2' && c.group));
-  const codigo = `5.3.${10 + Math.floor(Math.random() * 80)}`;
+  // Código livre: o banco de teste guarda as contas das rodadas anteriores.
+  const usados = new Set(plano.map((c) => c.code));
+  let codigo = '';
+  for (let n = 10; n < 999 && (!codigo || usados.has(codigo)); n++) codigo = `5.3.${n}`;
   const nova = ok(await call('/chart-accounts', { token: owner, method: 'POST', body: { code: codigo, name: `Teste ${tag}`, dreLine: 'despesa_operacional' } }), 201);
   conta = { id: nova.id, code: codigo };
   assert.equal((await call('/chart-accounts', { token: owner, method: 'POST', body: { code: codigo, name: 'Repetida', dreLine: 'despesa_operacional' } })).status, 409);

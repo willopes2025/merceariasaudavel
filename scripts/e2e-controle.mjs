@@ -100,6 +100,8 @@ await check('linha conciliada não muda sem desfazer; desfazer devolve para pend
 // ───────────── Orçamento ─────────────
 const mes = hoje.slice(0, 7);
 await check('orçamento: grava por linha do DRE, compara com o realizado e repete até dezembro', async () => {
+  const zerar = (key) => call('/budget', { ...T, method: 'PUT', body: { month: mes, copyToYearEnd: true, items: [{ key, amount: 0 }] } });
+  ok(await zerar(`acc_${despesa.id}`));
   const antes = ok(await call(`/budget?month=${mes}`, T));
   const alvo = antes.rows.find((r) => r.key === `acc_${despesa.id}`);
   assert.ok(alvo, 'a conta com lançamento aparece no orçamento');
@@ -109,13 +111,15 @@ await check('orçamento: grava por linha do DRE, compara com o realizado e repet
   const depois = ok(await call(`/budget?month=${mes}`, T));
   assert.equal(depois.rows.find((x) => x.key === alvo.key).budget, 2000);
   assert.equal(Math.round((depois.resultBudget - antes.resultBudget) * 100) / 100, -2000);
-  ok(await call('/budget', { ...T, method: 'PUT', body: { month: mes, items: [{ key: alvo.key, amount: 0 }] } }));
+  ok(await zerar(alvo.key));
   assert.equal(ok(await call(`/budget?month=${mes}`, T)).rows.find((x) => x.key === alvo.key).budget, 0);
 });
 
 // ───────────── Comissão ─────────────
 await check('comissão de vendedor: total vendido × percentual do cadastro de funcionário', async () => {
   const me = ok(await call('/auth/me', T));
+  // Sem faixas de meta: vale o percentual do cadastro.
+  ok(await call('/commission-config', { ...T, method: 'PUT', body: { scope: 'vendedor', tiers: [] } }));
   const { rows } = await db.query(`SELECT COALESCE(SUM(total + cashback_used - delivery_fee), 0)::float AS v FROM sale WHERE seller_id = $1 AND status = 'completed' AND (created_at AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo')::date BETWEEN $2 AND $3`, [me.id, `${mes}-01`, hoje]);
   await db.query(`UPDATE employee SET user_id = NULL WHERE user_id = $1`, [me.id]);
   const emp = ok(await call('/hr/employees', { ...T, method: 'POST', body: { name: `Vendedora ${tag}`, admission: hoje, userId: me.id, commissionPct: '2,5' } }), 201);

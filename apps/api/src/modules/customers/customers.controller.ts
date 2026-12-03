@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
-import { PERMISSIONS, clubSettingsSchema, customerListQuery, customerSchema, type ClubSettings, type CustomerInput, type CustomerListQuery } from '@mercearia/contracts';
+import { PERMISSIONS, clubSettingsSchema, modulesSchema, type Modules, customerListQuery, customerSchema, type ClubSettings, type CustomerInput, type CustomerListQuery } from '@mercearia/contracts';
 import { Ctx, RequiresPermission } from '../../common/auth/decorators';
 import type { RequestContext } from '../../common/tenancy/request-context';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
@@ -66,6 +66,18 @@ export class CustomersController {
   @RequiresPermission(PERMISSIONS.customerManage)
   appAccess(@Ctx() ctx: RequestContext, @Param('id', uuid) id: string) {
     return this.customers.appAccess(ctx, id);
+  }
+
+  /** Módulos: qualquer pessoa logada lê (o menu e o caixa dependem disso); só quem configura muda. */
+  @Get('settings/modules')
+  modules(@Ctx() ctx: RequestContext) {
+    return this.customers.modules(ctx);
+  }
+
+  @Put('settings/modules')
+  @RequiresPermission(PERMISSIONS.settingsManage)
+  saveModules(@Ctx() ctx: RequestContext, @Body(new ZodValidationPipe(modulesSchema)) body: Modules) {
+    return this.customers.saveModules(ctx, body);
   }
 
   /** Regras do clube: qualquer pessoa logada lê (o caixa precisa); só configuração altera. */

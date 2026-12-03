@@ -20,6 +20,8 @@ export interface PaymentMethod {
   name: string;
   kind: PaymentKind;
   active: boolean;
+  /** Parcelas que o caixa pode escolher (1 = só à vista). */
+  maxInstallments: number;
 }
 
 /** Formas de pagamento com que toda organização nasce. */

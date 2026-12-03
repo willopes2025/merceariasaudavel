@@ -6,7 +6,7 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida');
 const hora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Hora no formato HH:MM');
 const dinheiro = z.preprocess((v) => (typeof v === 'string' ? Number(v.includes(',') ? v.replace(/\./g, '').replace(',', '.') : v || 0) : v), z.number().min(0).max(1_000_000));
 
-export const CONTRACT_TYPES = { clt: 'CLT', estagio: 'Estágio', pj: 'PJ', autonomo: 'Autônomo / diarista', socio: 'Sócio (pró-labore)' } as const;
+export const CONTRACT_TYPES = { clt: 'CLT', experiencia: 'CLT em experiência', estagio: 'Estágio', pj: 'PJ', autonomo: 'Autônomo / diarista', socio: 'Sócio (pró-labore)' } as const;
 export type ContractType = keyof typeof CONTRACT_TYPES;
 
 export const OCCURRENCE_TYPES: Record<string, { name: string; excused: boolean }> = {
@@ -31,7 +31,10 @@ export const shiftSchema = z.object({ entrada: hora, saidaIntervalo: hora.nullis
 export const scheduleSchema = z.object({
   name: z.string().trim().min(2, 'Dê um nome à escala').max(60),
   /** 7 posições, domingo a sábado; null = folga. */
-  days: z.array(shiftSchema.nullable()).length(7),
+  /** 7 posições por semana do ciclo, domingo a sábado; null = folga. Até 4 semanas (folga em rodízio). */
+  days: z.array(shiftSchema.nullable()).refine((d) => [7, 14, 21, 28].includes(d.length), 'A escala tem de 1 a 4 semanas'),
+  /** Primeiro dia (domingo) da semana 1 do ciclo. Obrigatório quando a escala tem mais de uma semana. */
+  cycleStart: isoDate.nullish(),
   tolerancePunch: z.number().int().min(0).max(30).default(5),
   toleranceDay: z.number().int().min(0).max(60).default(10),
   active: z.boolean().default(true),
@@ -50,7 +53,9 @@ export const employeeSchema = z.object({
   birthDate: isoDate.nullish(),
   admission: isoDate,
   dismissal: isoDate.nullish(),
-  contract: z.enum(['clt', 'estagio', 'pj', 'autonomo', 'socio']).default('clt'),
+  contract: z.enum(['clt', 'experiencia', 'estagio', 'pj', 'autonomo', 'socio']).default('clt'),
+  /** Fim do período de experiência (em branco = 90 dias da admissão). */
+  experienceEnd: isoDate.nullish(),
   salary: dinheiro.default(0),
   payDay: z.coerce.number().int().min(1).max(31).default(5),
   pixKey: z.string().trim().max(120).nullish(),
@@ -127,7 +132,7 @@ export const hrConfigSchema = z.object({
 });
 export type HrConfig = z.infer<typeof hrConfigSchema>;
 
-export const holidaySchema = z.object({ date: isoDate, name: z.string().trim().min(2).max(60) });
+export const holidaySchema = z.object({ date: isoDate, name: z.string().trim().min(2).max(60), recurring: z.boolean().default(false) });
 export const payrollSchema = z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Mês no formato AAAA-MM'), employeeIds: z.array(z.string().uuid()).max(500).optional() });
 
 export interface MirrorDay {

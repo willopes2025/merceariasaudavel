@@ -1,3 +1,4 @@
+import { CameraScanner } from '../../components/CameraScanner';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -13,6 +14,7 @@ import {
   type CustomerOption,
   type Order,
   type OnlineSettings,
+  type Modules,
   type PaymentMethod,
   type ProductOption,
   type Sale,
@@ -34,6 +36,7 @@ interface Line {
 interface Payment {
   methodId: string;
   amount: string;
+  installments: number;
 }
 
 const WEIGHT = ['KG', 'G', 'L', 'ML'];
@@ -63,6 +66,8 @@ export function PdvScreen() {
   const cashQ = useQuery({ queryKey: ['cash-current', storeId], queryFn: () => api<{ session: CashSession | null }>(`/cash/current?storeId=${storeId}`), enabled: Boolean(storeId) && can('cash.operate') });
   const cash = { data: cashQ.data?.session ?? null, isLoading: cashQ.isLoading };
   // "Pix online" e "Cartão online" só entram por pagamento do app (não aparecem no caixa).
+  const modulos = useQuery({ queryKey: ['modulos'], queryFn: () => api<Modules>('/settings/modules'), staleTime: 5 * 60_000 });
+  const clubeLigado = modulos.data?.clube !== false;
   const methods = useQuery({ queryKey: ['payment-methods'], queryFn: async () => (await api<PaymentMethod[]>('/payment-methods')).filter((m) => !/ online$/i.test(m.name)) });
 
   const [lines, setLines] = useState<Line[]>([]);
@@ -156,7 +161,7 @@ export function PdvScreen() {
     mutationFn: () =>
       api<Sale>('/sales', {
         method: 'POST',
-        json: { ...quoteBody, channel: order?.channel === 'app' ? 'app' : 'loja', orderId: order?.id ?? null, payments: payments.filter((p) => toNumber(p.amount) > 0).map((p) => ({ methodId: p.methodId, amount: toNumber(p.amount) })), cpf: cpf || null, emitNfce: true },
+        json: { ...quoteBody, channel: order?.channel === 'app' ? 'app' : 'loja', orderId: order?.id ?? null, payments: payments.filter((p) => toNumber(p.amount) > 0).map((p) => ({ methodId: p.methodId, amount: toNumber(p.amount), installments: p.installments })), cpf: cpf || null, emitNfce: true },
       }),
     onSuccess: (sale) => {
       setDone(sale);
@@ -292,7 +297,7 @@ export function PdvScreen() {
           </section>
 
           <aside className="space-y-4">
-            <CustomerBox key={`c${round}`} customer={customer} onChange={(c) => { setCustomer(c); setUseCashback(false); setPayments([]); }} wouldSave={q?.wouldSaveAsMember ?? 0} />
+            <CustomerBox key={`c${round}`} club={clubeLigado} customer={customer} onChange={(c) => { setCustomer(c); setUseCashback(false); setPayments([]); }} wouldSave={q?.wouldSaveAsMember ?? 0} />
 
             <div className="card space-y-2 p-4 text-sm">
               <Row label="Produtos" value={formatMoney(q?.grossTotal ?? 0)} />
@@ -353,7 +358,7 @@ export function PdvScreen() {
                     key={m.id}
                     className="btn-ghost px-3 py-1.5"
                     disabled={!lines.length || remaining <= 0}
-                    onClick={() => setPayments((ps) => [...ps, { methodId: m.id, amount: remaining.toFixed(2).replace('.', ',') }])}
+                    onClick={() => setPayments((ps) => [...ps, { methodId: m.id, amount: remaining.toFixed(2).replace('.', ','), installments: 1 }])}
                   >
                     {m.name}
                   </button>
@@ -363,6 +368,11 @@ export function PdvScreen() {
                 <div key={i} className="flex items-center gap-2">
                   <span className="w-32 text-sm">{methods.data?.find((m) => m.id === p.methodId)?.name ?? PAYMENT_KINDS.outro}</span>
                   <input className="input text-right" inputMode="decimal" value={p.amount} onChange={(e) => setPayments((ps) => ps.map((x, n) => (n === i ? { ...x, amount: e.target.value } : x)))} aria-label="Valor" />
+                  {(methods.data?.find((m) => m.id === p.methodId)?.maxInstallments ?? 1) > 1 && (
+                    <select className="input w-24" aria-label="Parcelas" value={p.installments} onChange={(e) => setPayments((ps) => ps.map((x, n) => (n === i ? { ...x, installments: Number(e.target.value) } : x)))}>
+                      {Array.from({ length: methods.data!.find((m) => m.id === p.methodId)!.maxInstallments }, (_, k) => k + 1).map((k) => <option key={k} value={k}>{k === 1 ? 'À vista' : `${k}x`}</option>)}
+                    </select>
+                  )}
                   <button className="text-xs text-red-600" onClick={() => setPayments((ps) => ps.filter((_, n) => n !== i))}>
                     Tirar
                   </button>
@@ -395,7 +405,7 @@ export function PdvScreen() {
           title={picking.name}
           groups={picking.optionGroups}
           basePrice={picking.price}
-          memberPrice={customer?.isMember ? picking.memberPrice : null}
+          memberPrice={clubeLigado && customer?.isMember ? picking.memberPrice : null}
           onClose={() => setPicking(null)}
           onConfirm={(picked, qty) => {
             add(picking, qty, picked.ids, picked.names);
@@ -445,6 +455,17 @@ function ProductSearch({ storeId, onPick }: { storeId: string; onPick: (p: Produ
     setDebounced('');
     input.current?.focus();
   };
+  const modulos = useQuery({ queryKey: ['modulos'], queryFn: () => api<Modules>('/settings/modules'), staleTime: 5 * 60_000 });
+  const [camera, setCamera] = useState(false);
+  const [naoAchou, setNaoAchou] = useState('');
+  async function porCodigo(text: string) {
+    const found = await api<ProductOption[]>(`/products/lookup?q=${encodeURIComponent(text)}&storeId=${storeId}`).catch(() => []);
+    const exato = found.find((p) => p.barcode === text || p.sku === text);
+    if (exato || found.length === 1) {
+      setNaoAchou('');
+      pick((exato ?? found[0])!);
+    } else setNaoAchou(text);
+  }
   async function submit(e: FormEvent) {
     e.preventDefault();
     const text = q.trim();
@@ -455,9 +476,12 @@ function ProductSearch({ storeId, onPick }: { storeId: string; onPick: (p: Produ
   }
   return (
     <div className="relative">
-      <form onSubmit={submit}>
-        <input ref={input} className="input py-3 text-base" placeholder="Código de barras ou nome do produto" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Produto" />
+      <form onSubmit={submit} className="flex gap-2">
+        <input ref={input} className="input flex-1 py-3 text-base" placeholder="Código de barras ou nome do produto" value={q} onChange={(e) => { setQ(e.target.value); setNaoAchou(''); }} aria-label="Produto" />
+        <button type="button" className="btn-ghost px-4 text-xl" title="Ler código pela câmera" aria-label="Ler código pela câmera" onClick={() => setCamera(true)}>📷</button>
       </form>
+      {naoAchou && <p className="mt-1 text-sm text-amber-700">Nenhum produto com o código {naoAchou}. Confira o cadastro ou busque pelo nome.</p>}
+      {camera && <CameraScanner onClose={() => setCamera(false)} onDetected={(code) => { setCamera(false); void porCodigo(code); }} />}
       {debounced.length >= 2 && results.data && (
         <ul className="absolute z-20 mt-1 max-h-80 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg">
           {!results.data.length && <li className="px-3 py-2 text-sm text-ink-soft">Nada encontrado.</li>}
@@ -471,7 +495,7 @@ function ProductSearch({ storeId, onPick }: { storeId: string; onPick: (p: Produ
                 <span className="text-right tabular-nums">
                   {formatMoney(p.price)}
                   {p.unit !== 'UN' && <span className="text-xs text-ink-soft">/{p.unit.toLowerCase()}</span>}
-                  {p.memberPrice != null && <div className="text-xs text-brand">membro {formatMoney(p.memberPrice)}</div>}
+                  {p.memberPrice != null && modulos.data?.clube !== false && <div className="text-xs text-brand">membro {formatMoney(p.memberPrice)}</div>}
                   {p.stock != null && <div className={`text-xs ${p.stock <= 0 ? 'text-red-600' : 'text-ink-soft'}`}>estoque {formatQty(p.stock)}</div>}
                 </span>
               </button>
@@ -514,7 +538,7 @@ function WeightDialog({ product, initial, onClose, onConfirm }: { product: Produ
 }
 
 /** Cliente da venda: acha pelo celular/CPF/nome ou cadastra membro na hora (nome + celular). */
-function CustomerBox({ customer, onChange, wouldSave }: { customer: CustomerOption | null; onChange: (c: CustomerOption | null) => void; wouldSave: number }) {
+function CustomerBox({ customer, onChange, wouldSave, club }: { customer: CustomerOption | null; onChange: (c: CustomerOption | null) => void; wouldSave: number; club: boolean }) {
   const [q, setQ] = useState('');
   const [debounced, setDebounced] = useState('');
   const [creating, setCreating] = useState(false);
@@ -543,7 +567,7 @@ function CustomerBox({ customer, onChange, wouldSave }: { customer: CustomerOpti
             Trocar
           </button>
         </div>
-        {customer.isMember ? (
+        {!club ? null : customer.isMember ? (
           <p className="mt-2 flex items-center justify-between text-sm">
             <span className="badge bg-brand text-white">Membro do clube</span>
             <span className="text-brand">Cashback {formatMoney(customer.cashbackBalance)}</span>
@@ -566,7 +590,7 @@ function CustomerBox({ customer, onChange, wouldSave }: { customer: CustomerOpti
     <div className="card space-y-2 p-4">
       <p className="text-sm font-medium">Cliente</p>
       {creating ? (
-        <QuickMember initialPhone={q} onCancel={() => setCreating(false)} onCreated={(c) => { setCreating(false); onChange(c); }} />
+        <QuickMember club={club} initialPhone={q} onCancel={() => setCreating(false)} onCreated={(c) => { setCreating(false); onChange(c); }} />
       ) : (
         <>
           <input className="input" placeholder="Celular, CPF, cartão do app ou nome" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cliente" />
@@ -575,12 +599,12 @@ function CustomerBox({ customer, onChange, wouldSave }: { customer: CustomerOpti
               <span>
                 {c.name} <span className="text-xs text-ink-soft">{formatPhone(c.phone)}</span>
               </span>
-              {c.isMember && <span className="badge bg-brand-soft text-brand">Membro</span>}
+              {club && c.isMember && <span className="badge bg-brand-soft text-brand">Membro</span>}
             </button>
           ))}
           {can('customer.manage') && (
             <button className="text-sm text-brand hover:underline" onClick={() => setCreating(true)}>
-              + Cadastrar membro do clube
+              {club ? '+ Cadastrar membro do clube' : '+ Cadastrar cliente'}
             </button>
           )}
         </>
@@ -589,18 +613,18 @@ function CustomerBox({ customer, onChange, wouldSave }: { customer: CustomerOpti
   );
 }
 
-function QuickMember({ initialPhone, onCancel, onCreated }: { initialPhone: string; onCancel: () => void; onCreated: (c: CustomerOption) => void }) {
+function QuickMember({ club, initialPhone, onCancel, onCreated }: { club: boolean; initialPhone: string; onCancel: () => void; onCreated: (c: CustomerOption) => void }) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState(/^\d/.test(initialPhone) ? initialPhone : '');
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   async function save(e: FormEvent) {
     e.preventDefault();
-    const parsed = customerSchema.safeParse({ name, phone, isMember: true });
+    const parsed = customerSchema.safeParse({ name, phone, isMember: club });
     if (!parsed.success) return setError(parsed.error.issues[0]?.message);
     setBusy(true);
     try {
-      const c = await api<{ id: string; name: string; phone: string | null; document: string | null; isMember: boolean; cashbackBalance: number }>('/customers', { method: 'POST', json: { name, phone, isMember: true } });
+      const c = await api<{ id: string; name: string; phone: string | null; document: string | null; isMember: boolean; cashbackBalance: number }>('/customers', { method: 'POST', json: { name, phone, isMember: club } });
       onCreated({ id: c.id, name: c.name, phone: c.phone, document: c.document, isMember: c.isMember, cashbackBalance: c.cashbackBalance });
     } catch (err) {
       setError(err);

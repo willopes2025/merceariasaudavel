@@ -94,6 +94,11 @@ export class AlertsService {
           SELECT COUNT(*) AS q FROM employee e WHERE e.tenant_id = ${t} AND e.active AND e.clocks
              AND NOT EXISTS (SELECT 1 FROM clock_closing c WHERE c.employee_id = e.id AND c.month = ${mes})
              AND EXISTS (SELECT 1 FROM clock_record r WHERE r.employee_id = e.id AND r.at >= ${d(`${mes}-01`)} AND r.at < ${d(`${hoje.slice(0, 7)}-01`)})`;
+        const exp = await this.prisma.employee.findMany({ where: { tenantId: t, active: true, contract: 'experiencia', experienceEnd: { lte: d(addDays(hoje, 10)) } }, select: { name: true, experienceEnd: true }, orderBy: { experienceEnd: 'asc' } });
+        if (exp.length) {
+          const venceu = exp.some((e) => e.experienceEnd! < d(hoje));
+          out.push({ key: 'experiencia', level: venceu ? 'urgente' : 'atencao', title: `Experiência ${venceu ? 'vencida' : 'vencendo'}: ${exp.map((e) => e.name.split(' ')[0]).join(', ')}`, detail: `Decida se efetiva ou encerra: ${exp.map((e) => `${e.name.split(' ')[0]} até ${e.experienceEnd!.toISOString().slice(0, 10).split('-').reverse().join('/')}`).join('; ')}. Ao efetivar, mude o vínculo para CLT.`, path: '/funcionarios' });
+        }
         if (n(r?.q)) out.push({ key: 'ponto-fechar', level: 'atencao', title: `Ponto do mês passado ainda aberto para ${s(n(r!.q), 'pessoa', 'pessoas')}`, detail: 'Feche o mês para a equipe confirmar o espelho.', path: '/ponto' });
       });
     }

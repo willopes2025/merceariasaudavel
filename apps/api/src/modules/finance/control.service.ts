@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { addDays, todayBR, type BankLine, type BankLineAction, type BudgetReport, type BudgetRow, type BudgetSaveInput, type Reconciliation, type SellerCommissionRow } from '@mercearia/contracts';
+import { addDays, commissionConfigSchema, todayBR, type CommissionConfig, type BankLine, type BankLineAction, type BudgetReport, type BudgetRow, type BudgetSaveInput, type Reconciliation, type SellerCommissionRow } from '@mercearia/contracts';
 import { AuditService } from '../../common/audit.service';
 import { ConflictError, DomainError, NotFoundError } from '../../common/errors/domain-error';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -187,14 +187,51 @@ export class ControlService {
   // ───────────── Comissão de vendedor ─────────────
 
   /** Vendas de cada pessoa no período e a comissão pelo percentual do cadastro de funcionário. */
+  async commissionConfig(ctx: RequestContext): Promise<CommissionConfig> {
+    const t = await this.prisma.tenantSetting.findUnique({ where: { tenantId: ctx.tenantId }, select: { commissionConfig: true } });
+    return commissionConfigSchema.parse(t?.commissionConfig ?? {});
+  }
+
+  async saveCommissionConfig(ctx: RequestContext, d: CommissionConfig) {
+    const tiers = [...d.tiers].sort((a, b) => a.target - b.target);
+    const cfg = { scope: d.scope, tiers };
+    await this.prisma.tenantSetting.upsert({ where: { tenantId: ctx.tenantId }, create: { tenantId: ctx.tenantId, commissionConfig: cfg }, update: { commissionConfig: cfg } });
+    await this.audit.record(ctx, 'commission.config', 'tenant_setting', null, { escopo: d.scope, faixas: tiers.length });
+    return cfg;
+  }
+
+  /**
+   * Vendas de cada pessoa no período e a comissão. Com faixas de meta, vale em cada mês o percentual da maior faixa
+   * atingida (pela pessoa ou pela loja, conforme a configuração) sobre tudo que a pessoa vendeu no mês; sem faixa
+   * atingida, vale o percentual do cadastro de funcionário.
+   */
   async sellerCommission(ctx: RequestContext, from: string, to: string): Promise<SellerCommissionRow[]> {
     if (from > to || to > addDays(todayBR(), 1)) to = todayBR();
-    const rows = await this.prisma.$queryRaw<Array<{ user_id: string; name: string; employee_id: string | null; pct: Prisma.Decimal | null; n: bigint; total: Prisma.Decimal }>>`
-      SELECT u.id AS user_id, COALESCE(e.name, u.name) AS name, e.id AS employee_id, e.commission_pct AS pct, COUNT(*) AS n, SUM(s.total + s.cashback_used - s.delivery_fee) AS total
+    const cfg = await this.commissionConfig(ctx);
+    const rows = await this.prisma.$queryRaw<Array<{ user_id: string; name: string; employee_id: string | null; pct: Prisma.Decimal | null; mes: string; n: bigint; total: Prisma.Decimal }>>`
+      SELECT u.id AS user_id, COALESCE(e.name, u.name) AS name, e.id AS employee_id, e.commission_pct AS pct,
+             to_char((s.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo'), 'YYYY-MM') AS mes, COUNT(*) AS n, SUM(s.total + s.cashback_used - s.delivery_fee) AS total
         FROM sale s JOIN app_user u ON u.id = s.seller_id LEFT JOIN employee e ON e.user_id = u.id
        WHERE s.tenant_id = ${ctx.tenantId} AND s.status = 'completed' ${ctx.storeIds.length ? Prisma.sql`AND s.store_id IN (${Prisma.join(ctx.storeIds)})` : Prisma.empty}
          AND (s.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo')::date BETWEEN ${asDate(from)} AND ${asDate(to)}
-       GROUP BY u.id, u.name, e.id, e.name, e.commission_pct ORDER BY total DESC`;
-    return rows.map((r) => ({ userId: r.user_id, name: r.name, employeeId: r.employee_id, sales: Number(r.n), total: r2(num(r.total)), pct: num(r.pct), commission: Math.round((Math.round(num(r.total) * 100) * num(r.pct)) / 100) / 100 }));
+       GROUP BY 1, 2, 3, 4, 5`;
+    const lojaMes = new Map<string, number>();
+    for (const r of rows) lojaMes.set(r.mes, (lojaMes.get(r.mes) ?? 0) + num(r.total));
+    const faixa = (valor: number) => [...cfg.tiers].sort((a, b) => b.target - a.target).find((t) => valor >= t.target) ?? null;
+    const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+    const porPessoa = new Map<string, SellerCommissionRow>();
+    for (const r of rows.sort((a, b) => a.mes.localeCompare(b.mes))) {
+      const total = num(r.total);
+      const f = cfg.tiers.length ? faixa(cfg.scope === 'loja' ? (lojaMes.get(r.mes) ?? 0) : total) : null;
+      const pct = f ? f.pct : num(r.pct);
+      const p = porPessoa.get(r.user_id) ?? { userId: r.user_id, name: r.name, employeeId: r.employee_id, sales: 0, total: 0, pct: 0, commission: 0, tiers: [] };
+      p.sales += Number(r.n);
+      p.total = r2(p.total + total);
+      p.commission = r2(p.commission + Math.round((Math.round(total * 100) * pct) / 100) / 100);
+      if (cfg.tiers.length) p.tiers.push(`${MES[Number(r.mes.slice(5)) - 1]}: ${f ? f.name : 'sem faixa'}`);
+      porPessoa.set(r.user_id, p);
+    }
+    return [...porPessoa.values()].map((p) => ({ ...p, pct: p.total ? Math.round((p.commission / p.total) * 10000) / 100 : 0 })).sort((a, b) => b.total - a.total);
   }
+
 }

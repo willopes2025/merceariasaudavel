@@ -2,7 +2,7 @@ import { BrandLogo, BrandMark } from '../brand/Brand';
 import { Suspense, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import type { SessionUser } from '@mercearia/contracts';
+import type { Modules, SessionUser } from '@mercearia/contracts';
 import { api, can, session } from '../lib/api';
 import { activePath, visibleNav } from '../lib/nav';
 import { Loading } from './ui';
@@ -51,7 +51,8 @@ export function AppShell({ onSignOut }: { onSignOut: () => void }) {
   useEffect(() => setDrawer(false), [location.pathname]);
 
   const permissions = me.data?.permissions ?? [];
-  const groups = visibleNav((p) => can(p, permissions));
+  const modulos = useQuery({ queryKey: ['modulos'], queryFn: () => api<Modules>('/settings/modules'), staleTime: 5 * 60_000 });
+  const groups = visibleNav((p) => can(p, permissions), modulos.data);
   const active = activePath(location.pathname);
 
   // Grupos recolhidos e menu escondido ficam guardados neste navegador.

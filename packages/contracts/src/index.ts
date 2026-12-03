@@ -157,6 +157,8 @@ export const storeSchema = z.object({
     .transform((v) => (v ? v : null)),
   phone: z.string().trim().max(30).optional().nullable(),
   address: z.string().trim().max(300).optional().nullable(),
+  stateRegistration: z.string().trim().max(20).optional().nullable(),
+  email: z.string().trim().toLowerCase().email('E-mail inválido').max(120).optional().nullable().or(z.literal('').transform(() => null)),
   active: z.boolean().default(true),
   /** Loja que guarda o estoque desta (estoque compartilhado). Vazio = estoque próprio. */
   stockStoreId: z.string().uuid().optional().nullable(),
@@ -170,6 +172,8 @@ export interface Store {
   cnpj: string | null;
   phone: string | null;
   address: string | null;
+  stateRegistration: string | null;
+  email: string | null;
   active: boolean;
   stockStoreId: string | null;
 }

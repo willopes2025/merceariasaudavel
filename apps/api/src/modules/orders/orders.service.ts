@@ -249,7 +249,7 @@ export class OrdersService {
   }
 
   async createFromTotem(place: ShopPlace, input: TotemOrderInput): Promise<Order> {
-    const storeId = await this.assertOrdering(place);
+    const storeId = await this.assertOrdering(place, 'totem');
     let customerId: string | null = null;
     if (input.member) {
       const key = memberLookupKey(input.member);
@@ -352,10 +352,11 @@ export class OrdersService {
     return toOrder(row);
   }
 
-  private async assertOrdering(place: ShopPlace): Promise<string> {
+  private async assertOrdering(place: ShopPlace, channel: 'app' | 'totem' = 'app'): Promise<string> {
     if (!place.storeId) throw new DomainError('STORE_NOT_FOUND', 'Loja não encontrada.');
-    const settings = await this.prisma.tenantSetting.findUnique({ where: { tenantId: place.tenantId }, select: { ordersEnabled: true } });
+    const settings = await this.prisma.tenantSetting.findUnique({ where: { tenantId: place.tenantId }, select: { ordersEnabled: true, modules: true } });
     if (settings && !settings.ordersEnabled) throw new DomainError('ORDERS_OFF', 'Pedidos pelo app e totem estão pausados agora. Peça direto no balcão.');
+    if (channel === 'totem' && (settings?.modules as { totem?: boolean } | null)?.totem === false) throw new DomainError('TOTEM_OFF', 'O totem está desligado nesta loja. Peça direto no balcão.');
     return place.storeId;
   }
 

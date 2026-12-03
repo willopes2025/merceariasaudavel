@@ -58,7 +58,7 @@ export type SaleQuoteInput = z.infer<typeof saleQuoteSchema>;
 export const saleCreateSchema = saleQuoteSchema.extend({
   channel: z.enum(Object.keys(SALE_CHANNELS) as [SaleChannel, ...SaleChannel[]]).default('loja'),
   payments: z
-    .array(z.object({ methodId: z.string().uuid('Escolha a forma de pagamento'), amount: money.refine((v) => v > 0, 'Valor maior que zero') }))
+    .array(z.object({ methodId: z.string().uuid('Escolha a forma de pagamento'), amount: money.refine((v) => v > 0, 'Valor maior que zero'), installments: z.coerce.number().int().min(1).max(24).default(1) }))
     .max(6),
   /** CPF na nota (quando a cliente pede e não está cadastrada). */
   cpf: z
@@ -141,6 +141,7 @@ export interface SalePayment {
   methodName: string;
   kind: PaymentKind | null;
   amount: number;
+  installments: number;
   reversed: boolean;
 }
 

@@ -28,9 +28,13 @@ export interface ClubRules {
   cashbackPct: number;
   cashbackDays: number;
   cashbackMaxUsePct: number;
+  /** Clube ligado (Configurações › Módulos). Desligado: sem preço de membro e sem cashback. */
+  enabled: boolean;
 }
 
 export async function clubRules(db: { tenantSetting: Prisma.TransactionClient['tenantSetting'] }, tenantId: string): Promise<ClubRules> {
   const row = await db.tenantSetting.findUnique({ where: { tenantId } });
-  return { cashbackPct: Number(row?.cashbackPct ?? 0), cashbackDays: row?.cashbackDays ?? 0, cashbackMaxUsePct: Number(row?.cashbackMaxUsePct ?? 100) };
+  const enabled = (row?.modules as { clube?: boolean } | null)?.clube !== false;
+  if (!enabled) return { cashbackPct: 0, cashbackDays: 0, cashbackMaxUsePct: 0, enabled };
+  return { cashbackPct: Number(row?.cashbackPct ?? 0), cashbackDays: row?.cashbackDays ?? 0, cashbackMaxUsePct: Number(row?.cashbackMaxUsePct ?? 100), enabled };
 }

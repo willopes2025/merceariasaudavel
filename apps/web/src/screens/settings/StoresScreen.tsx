@@ -4,7 +4,7 @@ import { storeSchema, type Store } from '@mercearia/contracts';
 import { api } from '../../lib/api';
 import { Drawer, Empty, ErrorBox, Field, Loading, PageHeader, Status } from '../../components/ui';
 
-const blank = { code: '', name: '', cnpj: '', phone: '', address: '', active: true, stockStoreId: null as string | null };
+const blank = { code: '', name: '', cnpj: '', phone: '', address: '', stateRegistration: '', email: '', active: true, stockStoreId: null as string | null };
 
 function formatCnpj(v: string | null): string {
   if (!v) return '—';
@@ -72,7 +72,7 @@ export function StoresScreen() {
 
 function StoreForm({ store, stores, onClose, onSaved }: { store: Store | null; stores: Store[]; onClose: () => void; onSaved: () => void }) {
   const [form, setForm] = useState(() =>
-    store ? { ...store, cnpj: store.cnpj ?? '', phone: store.phone ?? '', address: store.address ?? '' } : blank,
+    store ? { ...store, cnpj: store.cnpj ?? '', phone: store.phone ?? '', address: store.address ?? '', stateRegistration: store.stateRegistration ?? '', email: store.email ?? '' } : blank,
   );
   const [error, setError] = useState<unknown>(null);
   const save = useMutation({
@@ -89,7 +89,7 @@ function StoreForm({ store, stores, onClose, onSaved }: { store: Store | null; s
     save.mutate(parsed.data);
   }
 
-  const set = (k: 'name' | 'code' | 'cnpj' | 'phone' | 'address') => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
+  const set = (k: 'name' | 'code' | 'cnpj' | 'phone' | 'address' | 'stateRegistration' | 'email') => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
 
   return (
     <Drawer title={store ? 'Editar loja' : 'Nova loja'} onClose={onClose}>
@@ -103,8 +103,14 @@ function StoreForm({ store, stores, onClose, onSaved }: { store: Store | null; s
         <Field label="CNPJ">
           <input className="input" value={form.cnpj} onChange={set('cnpj')} inputMode="numeric" />
         </Field>
+        <Field label="Inscrição estadual">
+          <input className="input" value={form.stateRegistration} onChange={set('stateRegistration')} />
+        </Field>
         <Field label="Telefone">
           <input className="input" value={form.phone} onChange={set('phone')} />
+        </Field>
+        <Field label="E-mail">
+          <input className="input" type="email" value={form.email} onChange={set('email')} />
         </Field>
         <Field label="Endereço">
           <input className="input" value={form.address} onChange={set('address')} />

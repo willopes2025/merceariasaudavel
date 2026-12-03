@@ -107,9 +107,34 @@ export interface SellerCommissionRow {
   employeeId: string | null;
   sales: number;
   total: number;
+  /** Percentual aplicado (o da faixa atingida ou o do cadastro). Com vários meses no período, o médio. */
   pct: number;
   commission: number;
+  /** Faixa atingida em cada mês do período (ex.: "nov: Ouro"). */
+  tiers: string[];
 }
+
+/** Comissão por faixa de meta: quem bate a faixa no mês ganha o percentual dela sobre tudo que vendeu no mês. */
+export const commissionConfigSchema = z.object({
+  /** vendedor = cada pessoa contra as faixas; loja = o total da loja decide a faixa de todo mundo. */
+  scope: z.enum(['vendedor', 'loja']).default('vendedor'),
+  tiers: z
+    .array(z.object({ name: z.string().trim().min(1).max(30), target: valor, pct: z.preprocess((v) => (typeof v === 'string' ? Number(v.replace(',', '.') || 0) : v), z.number().min(0).max(50)) }))
+    .max(8)
+    .default([]),
+});
+export type CommissionConfig = z.infer<typeof commissionConfigSchema>;
+
+/** Partes do sistema que a loja usa. O que está desligado some do menu. */
+export const modulesSchema = z.object({
+  /** Clube: preço de membro e cashback no caixa, no app e na loja online. */
+  clube: z.boolean().default(true),
+  /** Tela de preparo (shakes, sorvetes, pedidos do app). */
+  preparo: z.boolean().default(true),
+  /** Totem de autoatendimento. */
+  totem: z.boolean().default(true),
+});
+export type Modules = z.infer<typeof modulesSchema>;
 
 // ───────────── Importação por planilha ─────────────
 

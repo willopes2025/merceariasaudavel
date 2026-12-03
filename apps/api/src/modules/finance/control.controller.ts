@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
-import { PERMISSIONS, bankLineActionSchema, budgetSaveSchema, ofxImportSchema, reportQuery, statementQuery, todayBR, type BankLineAction, type BudgetSaveInput, type ReportQuery } from '@mercearia/contracts';
+import { PERMISSIONS, bankLineActionSchema, commissionConfigSchema, type CommissionConfig, budgetSaveSchema, ofxImportSchema, reportQuery, statementQuery, todayBR, type BankLineAction, type BudgetSaveInput, type ReportQuery } from '@mercearia/contracts';
 import { Ctx, RequiresPermission } from '../../common/auth/decorators';
 import type { RequestContext } from '../../common/tenancy/request-context';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
@@ -41,6 +41,18 @@ export class ControlController {
   @RequiresPermission(PERMISSIONS.financeManage)
   saveBudget(@Ctx() ctx: RequestContext, @Body(new ZodValidationPipe(budgetSaveSchema)) d: BudgetSaveInput) {
     return this.control.saveBudget(ctx, d);
+  }
+
+  @Get('commission-config')
+  @RequiresPermission(PERMISSIONS.financeView)
+  commissionConfig(@Ctx() ctx: RequestContext) {
+    return this.control.commissionConfig(ctx);
+  }
+
+  @Put('commission-config')
+  @RequiresPermission(PERMISSIONS.financeManage)
+  saveCommissionConfig(@Ctx() ctx: RequestContext, @Body(new ZodValidationPipe(commissionConfigSchema)) d: CommissionConfig) {
+    return this.control.saveCommissionConfig(ctx, d);
   }
 
   @Get('reports/seller-commission')

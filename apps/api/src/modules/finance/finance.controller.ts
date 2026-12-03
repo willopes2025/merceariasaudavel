@@ -13,6 +13,8 @@ import {
   dreQuery,
   financeConfigSchema,
   paymentFeesSchema,
+  paymentMethodCreateSchema,
+  paymentMethodUpdateSchema,
   receivableManualSchema,
   receivableQuery,
   receivableSettleSchema,
@@ -168,6 +170,18 @@ export class FinanceController {
   @RequiresPermission(PERMISSIONS.financeManage)
   saveFees(@Ctx() ctx: RequestContext, @Body(new ZodValidationPipe(paymentFeesSchema)) d: PaymentFeesInput) {
     return this.receivables.saveFees(ctx, d);
+  }
+
+  @Post('payment-methods')
+  @RequiresPermission(PERMISSIONS.financeManage)
+  createMethod(@Ctx() ctx: RequestContext, @Body(new ZodValidationPipe(paymentMethodCreateSchema)) d: { name: string; kind: string }) {
+    return this.receivables.createMethod(ctx, d);
+  }
+
+  @Put('payment-methods/:id')
+  @RequiresPermission(PERMISSIONS.financeManage)
+  updateMethod(@Ctx() ctx: RequestContext, @Param('id', uuid) id: string, @Body(new ZodValidationPipe(paymentMethodUpdateSchema)) d: { name: string; active: boolean }) {
+    return this.receivables.updateMethod(ctx, id, d);
   }
 
   @Get('finance/config')

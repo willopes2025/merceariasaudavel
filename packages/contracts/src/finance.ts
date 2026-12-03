@@ -189,7 +189,22 @@ export interface PaymentMethodFees {
   settleDays: number;
   reconcile: boolean;
   accountId: string | null;
+  installmentFees: InstallmentFee[];
+  maxInstallments: number;
 }
+export interface InstallmentFee {
+  from: number;
+  to: number;
+  feePct: number;
+}
+const installmentFeeSchema = z.object({ from: z.number().int().min(1).max(24), to: z.number().int().min(1).max(24), feePct: z.number().min(0).max(30, 'Taxa acima de 30%? Confira') }).refine((f) => f.to >= f.from, 'A faixa termina antes de começar');
+
+/** Nova forma de pagamento (ex.: uma segunda maquininha). */
+export const paymentMethodCreateSchema = z.object({
+  name: z.string().trim().min(2, 'Dê um nome, ex.: Crédito PagBank').max(60),
+  kind: z.enum(['dinheiro', 'pix', 'debito', 'credito', 'outro']),
+});
+export const paymentMethodUpdateSchema = z.object({ name: z.string().trim().min(2).max(60), active: z.boolean() });
 
 export const paymentFeesSchema = z.object({
   methods: z
@@ -201,6 +216,8 @@ export const paymentFeesSchema = z.object({
         settleDays: z.number().int().min(0).max(365),
         reconcile: z.boolean(),
         accountId: z.string().uuid().nullish(),
+        installmentFees: z.array(installmentFeeSchema).max(12).optional(),
+        maxInstallments: z.number().int().min(1).max(24).optional(),
       }),
     )
     .min(1),

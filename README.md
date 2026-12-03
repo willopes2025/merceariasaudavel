@@ -315,5 +315,19 @@ Em **Financeiro e fiscal** (ver: `finance.view`; dar baixa e configurar: `financ
 - O sistema mostra ao lado o que já enxerga cadastrado (ex.: "128 produtos cadastrados", "Chave cadastrada no
   servidor"), mas não conclui o item sozinho: quem marca é a pessoa. A lista fica em `packages/contracts/src/setup.ts`.
 
+## Adaptações para a operação da loja
+- **Câmera no caixa**: botão 📷 ao lado da busca lê o código de barras pela câmera (leitor do navegador; no iPhone,
+  leitor em JavaScript `@zxing/browser`). Precisa de https.
+- **Maquininhas e parcelas**: dá para criar uma forma de pagamento por maquininha (Contas a receber › Taxas e prazos),
+  definir em até quantas vezes o crédito parcela e a taxa por faixa de parcelas. O caixa escolhe as parcelas e o
+  recebível sai com a taxa da faixa.
+- **Comissão por faixa de meta** (Comissões): faixas com valor de venda no mês e percentual, medidas pelo total de cada
+  pessoa ou da loja. Sem faixa atingida vale o percentual do cadastro.
+- **Contrato de experiência**: vínculo "CLT em experiência" com data de fim (padrão 90 dias) e aviso no sino 10 dias antes.
+- **Módulos da loja** (Configurações): desligar clube (sem preço de membro nem cashback), tela de preparo e totem.
+- **Escala em rodízio** de 2 a 4 semanas, com o domingo de início do ciclo.
+- Loja com inscrição estadual e e-mail; feriado que se repete todo ano.
+- Teste: `scripts/e2e-adaptacoes.mjs`.
+
 ### O que ainda falta
 Assinatura digital do AFD (precisa de certificado ICP-Brasil) e o AEJ; Mercado Livre, Shopee, Amazon e 99Food.

@@ -202,37 +202,73 @@ function Taxas() {
   const q = useQuery({ queryKey: ['receber', 'taxas'], queryFn: () => api<PaymentMethodFees[]>('/payment-fees') });
   const contas = useQuery({ queryKey: ['contas-financeiras'], queryFn: () => api<FinancialAccount[]>('/financial-accounts') });
   const [f, setF] = useState<PaymentMethodFees[] | null>(null);
+  const [nova, setNova] = useState<{ name: string; kind: string } | null>(null);
   const v = f ?? q.data ?? [];
   const mudou = useMemo(() => !!f && JSON.stringify(f) !== JSON.stringify(q.data), [f, q.data]);
-  const salvar = useMutation({ mutationFn: () => api<PaymentMethodFees[]>('/payment-fees', { method: 'PUT', json: { methods: v.map(({ id, feePct, feeFixed, settleDays, reconcile, accountId }) => ({ id, feePct, feeFixed, settleDays, reconcile, accountId })) } }), onSuccess: () => { setF(null); qc.invalidateQueries({ queryKey: ['receber'] }); qc.invalidateQueries({ queryKey: ['dre'] }); } });
+  const atualizar = () => { qc.invalidateQueries({ queryKey: ['receber'] }); qc.invalidateQueries({ queryKey: ['dre'] }); qc.invalidateQueries({ queryKey: ['payment-methods'] }); };
+  const salvar = useMutation({ mutationFn: () => api<PaymentMethodFees[]>('/payment-fees', { method: 'PUT', json: { methods: v.map(({ id, feePct, feeFixed, settleDays, reconcile, accountId, installmentFees, maxInstallments }) => ({ id, feePct, feeFixed, settleDays, reconcile, accountId, installmentFees, maxInstallments })) } }), onSuccess: () => { setF(null); atualizar(); } });
+  const criar = useMutation({ mutationFn: (d: { name: string; kind: string }) => api('/payment-methods', { method: 'POST', json: d }), onSuccess: () => { setNova(null); setF(null); atualizar(); } });
+  const ativar = useMutation({ mutationFn: (m: PaymentMethodFees) => api(`/payment-methods/${m.id}`, { method: 'PUT', json: { name: m.name, active: !m.active } }), onSuccess: () => { setF(null); atualizar(); } });
   const gestao = can('finance.manage');
-  const mexer = (id: string, campo: keyof PaymentMethodFees, valor: number | boolean) => setF(v.map((m) => (m.id === id ? { ...m, [campo]: valor } : m)));
+  const mexer = (id: string, campo: keyof PaymentMethodFees, valor: unknown) => setF(v.map((m) => (m.id === id ? { ...m, [campo]: valor } : m)));
   if (q.isLoading) return <Loading />;
   return (
     <div className="space-y-3">
-      <p className="text-sm text-ink-soft">Coloque as taxas e prazos do seu contrato com a maquininha e com o Mercado Pago. Ao salvar, o que ainda está a receber é recalculado; o que já caiu não muda.</p>
+      <p className="text-sm text-ink-soft">Coloque as taxas e prazos do seu contrato com cada maquininha e com o Mercado Pago. Com duas maquininhas, crie uma forma para cada (ex.: "Crédito PagBank" e "Crédito Stone"). Ao salvar, o que ainda está a receber é recalculado; o que já caiu não muda.</p>
       <div className="card overflow-x-auto">
         <table className="table">
           <thead>
-            <tr><th>Forma</th><th>Taxa (%)</th><th>Taxa fixa (R$)</th><th>Cai em (dias)</th><th>Cai na conta</th><th>Conferir extrato</th></tr>
+            <tr><th>Forma</th><th>Taxa (%)</th><th>Taxa fixa (R$)</th><th>Cai em (dias)</th><th>Cai na conta</th><th>Conferir extrato</th><th /></tr>
           </thead>
           <tbody>
-            {v.map((m) => (
+            {v.map((m) => [
               <tr key={m.id} className={m.active ? '' : 'opacity-60'}>
                 <td><div className="font-medium">{m.name}</div><div className="text-xs text-ink-soft">{(PAYMENT_KINDS as Record<string, string>)[m.kind] ?? m.kind}{m.active ? '' : ' · inativa'}</div></td>
                 <td><input className="input w-24" type="number" step="0.01" min={0} max={30} disabled={!gestao} aria-label={`Taxa de ${m.name}`} value={m.feePct} onChange={(e) => mexer(m.id, 'feePct', Number(e.target.value))} /></td>
                 <td><input className="input w-24" type="number" step="0.01" min={0} disabled={!gestao} aria-label={`Taxa fixa de ${m.name}`} value={m.feeFixed} onChange={(e) => mexer(m.id, 'feeFixed', Number(e.target.value))} /></td>
                 <td><input className="input w-20" type="number" min={0} max={365} disabled={!gestao} aria-label={`Prazo de ${m.name}`} value={m.settleDays} onChange={(e) => mexer(m.id, 'settleDays', Math.round(Number(e.target.value)))} /></td>
-                <td><select className="input w-48" disabled={!gestao} aria-label={`Conta de ${m.name}`} value={m.accountId ?? ''} onChange={(e) => setF(v.map((x) => (x.id === m.id ? { ...x, accountId: e.target.value || null } : x)))}><option value="">—</option>{(contas.data ?? []).filter((c) => c.active).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></td>
+                <td><select className="input w-48" disabled={!gestao} aria-label={`Conta de ${m.name}`} value={m.accountId ?? ''} onChange={(e) => mexer(m.id, 'accountId', e.target.value || null)}><option value="">—</option>{(contas.data ?? []).filter((c) => c.active).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></td>
                 <td><input type="checkbox" disabled={!gestao || m.settleDays === 0} aria-label={`Conferir extrato de ${m.name}`} checked={m.reconcile && m.settleDays > 0} onChange={(e) => mexer(m.id, 'reconcile', e.target.checked)} /></td>
-              </tr>
-            ))}
+                <td>{gestao && <button className="text-xs text-ink-soft hover:text-ink" disabled={ativar.isPending} onClick={() => ativar.mutate(m)}>{m.active ? 'Desativar' : 'Ativar'}</button>}</td>
+              </tr>,
+              m.kind === 'credito' && (
+                <tr key={`${m.id}-p`} className={m.active ? '' : 'opacity-60'}>
+                  <td colSpan={7} className="bg-cream/40">
+                    <div className="flex flex-wrap items-center gap-3 text-sm">
+                      <label className="flex items-center gap-2">Parcela em até <input className="input w-16" type="number" min={1} max={24} disabled={!gestao} aria-label={`Parcelas de ${m.name}`} value={m.maxInstallments} onChange={(e) => mexer(m.id, 'maxInstallments', Math.min(24, Math.max(1, Math.round(Number(e.target.value)))))} />x</label>
+                      {m.installmentFees.map((fx, k) => (
+                        <span key={k} className="flex items-center gap-1 rounded-lg bg-white px-2 py-1 ring-1 ring-slate-200">
+                          de <input className="input w-14" type="number" min={1} max={24} disabled={!gestao} aria-label="Parcela inicial" value={fx.from} onChange={(e) => mexer(m.id, 'installmentFees', m.installmentFees.map((x, n) => (n === k ? { ...x, from: Number(e.target.value) } : x)))} />
+                          a <input className="input w-14" type="number" min={1} max={24} disabled={!gestao} aria-label="Parcela final" value={fx.to} onChange={(e) => mexer(m.id, 'installmentFees', m.installmentFees.map((x, n) => (n === k ? { ...x, to: Number(e.target.value) } : x)))} />x:
+                          <input className="input w-20" type="number" step="0.01" min={0} max={30} disabled={!gestao} aria-label="Taxa da faixa" value={fx.feePct} onChange={(e) => mexer(m.id, 'installmentFees', m.installmentFees.map((x, n) => (n === k ? { ...x, feePct: Number(e.target.value) } : x)))} />%
+                          {gestao && <button className="ml-1 text-xs text-red-600" onClick={() => mexer(m.id, 'installmentFees', m.installmentFees.filter((_, n) => n !== k))}>×</button>}
+                        </span>
+                      ))}
+                      {gestao && m.maxInstallments > 1 && <button className="text-xs text-brand hover:underline" onClick={() => mexer(m.id, 'installmentFees', [...m.installmentFees, { from: 2, to: m.maxInstallments, feePct: m.feePct }])}>+ taxa por parcelas</button>}
+                      <span className="text-xs text-ink-soft">À vista e parcelas fora das faixas usam a taxa da linha acima.</span>
+                    </div>
+                  </td>
+                </tr>
+              ),
+            ])}
           </tbody>
         </table>
       </div>
       <p className="text-xs text-ink-soft">“Cai em 0 dias” = cai na hora (Pix, dinheiro). Com “Conferir extrato”, o recebível só sai de “A receber” quando alguém marcar “Recebi”; sem ele, baixa sozinho no dia previsto.</p>
-      <ErrorBox error={salvar.error} />
-      {gestao && <button className="btn-primary" disabled={!mudou || salvar.isPending} onClick={() => salvar.mutate()}>Salvar taxas</button>}
+      <ErrorBox error={salvar.error ?? criar.error ?? ativar.error} />
+      {gestao && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button className="btn-primary" disabled={!mudou || salvar.isPending} onClick={() => salvar.mutate()}>Salvar taxas</button>
+          {nova ? (
+            <>
+              <input className="input w-56" placeholder="Nome, ex.: Crédito Stone" value={nova.name} autoFocus onChange={(e) => setNova({ ...nova, name: e.target.value })} />
+              <select className="input w-36" value={nova.kind} onChange={(e) => setNova({ ...nova, kind: e.target.value })}>{['credito', 'debito', 'pix', 'outro'].map((k) => <option key={k} value={k}>{(PAYMENT_KINDS as Record<string, string>)[k] ?? k}</option>)}</select>
+              <button className="btn-ghost" disabled={criar.isPending || nova.name.trim().length < 2} onClick={() => criar.mutate(nova)}>Criar</button>
+              <button className="text-sm text-ink-soft" onClick={() => setNova(null)}>Cancelar</button>
+            </>
+          ) : <button className="btn-ghost" onClick={() => setNova({ name: '', kind: 'credito' })}>+ Nova forma de pagamento</button>}
+        </div>
+      )}
     </div>
   );
 }

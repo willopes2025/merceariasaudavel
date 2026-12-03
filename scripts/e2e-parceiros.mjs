@@ -144,7 +144,7 @@ await check('portal do parceiro pelo link (só primeiro nome) e link inválido',
 
 await check('fechamento do mês: só mês encerrado, vira conta a pagar, uma vez só', async () => {
   assert.equal(code(await call(`/partners/${partner.id}/close`, { token: owner, method: 'POST', body: { month: brMonth(), dueDate: '2099-01-10' } })), 'MONTH_OPEN');
-  await db.query(`UPDATE sale SET created_at = created_at - interval '35 days' WHERE partner_id = $1`, [partner.id]);
+  await db.query(`UPDATE sale SET created_at = date_trunc('month', now() AT TIME ZONE 'America/Sao_Paulo') - interval '15 days' + interval '15 hours' WHERE partner_id = $1`, [partner.id]);
   const last = brMonth(-1);
   const p = ok(await call(`/partners/${partner.id}/close`, { token: owner, method: 'POST', body: { month: last, dueDate: '2099-01-10' } }), 201);
   assert.equal(p.stats.closed, true);

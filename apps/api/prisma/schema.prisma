@@ -82,6 +82,10 @@ model TenantSetting {
   financeConfig      Json?    @map("finance_config")
   /// Ponto: exigir foto, cerca por GPS (avisar | bloquear | desligada).
   hrConfig           Json?    @map("hr_config")
+  /// Comissão por faixa de meta: { scope, tiers: [{ name, target, pct }] }.
+  commissionConfig   Json?    @map("commission_config")
+  /// Módulos ligados: { clube, preparo, totem }. Vazio = tudo ligado.
+  modules            Json?
   updatedAt          DateTime @updatedAt @map("updated_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id])
@@ -98,6 +102,9 @@ model Store {
   cnpj         String?  @db.Char(14)
   phone        String?
   address      String?
+  /// Inscrição estadual e e-mail da loja.
+  stateRegistration String? @map("state_registration")
+  email        String?
   active       Boolean  @default(true)
   /// Loja que guarda o estoque desta. Vazio = estoque próprio.
   stockStoreId String?  @map("stock_store_id")
@@ -457,6 +464,10 @@ model PaymentMethod {
   reconcile  Boolean @default(false)
   /// Conta financeira onde o dinheiro desta forma cai.
   accountId  String? @map("account_id")
+  /// Taxa por faixa de parcelas no crédito: [{ from, to, feePct }]. Fora das faixas vale feePct.
+  installmentFees Json @default("[]") @map("installment_fees")
+  /// Parcelas que o caixa pode escolher (1 = só à vista).
+  maxInstallments Int  @default(1) @map("max_installments")
 
   tenant    Tenant         @relation(fields: [tenantId], references: [id])
   movements CashMovement[]
@@ -502,6 +513,8 @@ model CashMovement {
   saleId     String?  @map("sale_id")
   /// Estorno: qual recebimento ele desfaz (um estorno por recebimento).
   reversesId String?  @unique @map("reverses_id")
+  /// Número de parcelas no crédito.
+  installments Int    @default(1)
   note       String?
   userId     String   @map("user_id")
   createdAt  DateTime @default(now()) @map("created_at")
@@ -1575,6 +1588,8 @@ model Employee {
   dismissal  DateTime? @db.Date
   /// clt | estagio | pj | autonomo | socio
   contract   String    @default("clt")
+  /// Fim do contrato de experiência (aviso no sino antes de vencer).
+  experienceEnd DateTime? @map("experience_end") @db.Date
   salary     Decimal   @default(0) @db.Decimal(12, 2)
   /// Dia do mês em que o salário é pago.
   payDay     Int       @default(5) @map("pay_day")
@@ -1602,6 +1617,8 @@ model WorkSchedule {
   tolerancePunch Int     @default(5) @map("tolerance_punch")
   toleranceDay   Int     @default(10) @map("tolerance_day")
   active         Boolean @default(true)
+  /// Escala em ciclo (folga em rodízio): domingo em que a 1ª semana do ciclo começa. Vazio = semanal.
+  cycleStart     DateTime? @map("cycle_start") @db.Date
 
   @@unique([tenantId, name])
   @@map("work_schedule")
@@ -1707,6 +1724,8 @@ model Holiday {
   tenantId String   @map("tenant_id")
   date     DateTime @db.Date
   name     String
+  /// Repete todo ano no mesmo dia e mês.
+  recurring Boolean @default(false)
 
   @@unique([tenantId, date])
   @@map("holiday")

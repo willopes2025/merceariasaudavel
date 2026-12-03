@@ -72,8 +72,8 @@ export class TenancyService {
     if (!store) throw new DomainError('STORE_NOT_FOUND', 'Loja não encontrada nesta organização');
   }
 
-  private store(s: { id: string; code: string; name: string; cnpj: string | null; phone: string | null; address: string | null; active: boolean; stockStoreId: string | null }): Store {
-    return { id: s.id, code: s.code, name: s.name, cnpj: s.cnpj, phone: s.phone, address: s.address, active: s.active, stockStoreId: s.stockStoreId };
+  private store(s: { id: string; code: string; name: string; cnpj: string | null; phone: string | null; address: string | null; stateRegistration: string | null; email: string | null; active: boolean; stockStoreId: string | null }): Store {
+    return { id: s.id, code: s.code, name: s.name, cnpj: s.cnpj, phone: s.phone, address: s.address, stateRegistration: s.stateRegistration, email: s.email, active: s.active, stockStoreId: s.stockStoreId };
   }
 
 }

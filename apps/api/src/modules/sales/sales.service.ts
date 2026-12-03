@@ -104,6 +104,11 @@ export class SalesService {
     const methods = await this.prisma.paymentMethod.findMany({ where: { id: { in: methodIds }, tenantId: ctx.tenantId, active: true } });
     if (methods.length !== methodIds.length) throw new DomainError('METHOD_NOT_FOUND', 'Forma de pagamento não encontrada.');
     const kindOf = (id: string) => methods.find((m) => m.id === id)!.kind as PaymentKind;
+    for (const p of input.payments) {
+      const m = methods.find((x) => x.id === p.methodId);
+      const max = m?.kind === 'credito' ? m.maxInstallments : 1;
+      if (m && p.installments > max) throw new DomainError('INSTALLMENTS_NOT_ALLOWED', max > 1 ? `${m.name} aceita até ${max} parcelas.` : `${m.name} não aceita parcelamento.`);
+    }
     if (!(await this.prisma.store.count({ where: { id: input.storeId, tenantId: ctx.tenantId, active: true } }))) throw new DomainError('STORE_NOT_FOUND', 'Loja não encontrada.');
 
     const saleId = await this.prisma.$transaction(
@@ -211,8 +216,10 @@ export class SalesService {
           if (opts.onlinePaymentId) await tx.onlinePayment.update({ where: { id: opts.onlinePaymentId }, data: { saleId: sale.id, settleError: null } });
         } else {
           const prepared = lines.filter((l) => l.kind === 'preparado');
-          const settings = prepared.length ? await tx.tenantSetting.findUnique({ where: { tenantId: ctx.tenantId }, select: { kitchenFromCounter: true } }) : null;
-          if (prepared.length && (settings?.kitchenFromCounter ?? true)) {
+          const settings = prepared.length ? await tx.tenantSetting.findUnique({ where: { tenantId: ctx.tenantId }, select: { kitchenFromCounter: true, modules: true } }) : null;
+          // Sem tela de preparo (Configurações › Módulos), a venda do balcão não vira pedido.
+          const preparoLigado = (settings?.modules as { preparo?: boolean } | null)?.preparo !== false;
+          if (prepared.length && preparoLigado && (settings?.kitchenFromCounter ?? true)) {
             await tx.order.create({
               data: {
                 tenantId: ctx.tenantId,
@@ -245,7 +252,7 @@ export class SalesService {
         });
         for (const p of payments.reverse()) {
           if (p.amount <= 0) continue;
-          await tx.cashMovement.create({ data: { tenantId: ctx.tenantId, sessionId: session.id, type: 'recebimento', amount: p.amount / 100, methodId: p.methodId, saleId: sale.id, userId: ctx.userId, note: change > 0 && kindOf(p.methodId) === 'dinheiro' ? `Troco R$ ${change.toFixed(2).replace('.', ',')}` : null } });
+          await tx.cashMovement.create({ data: { tenantId: ctx.tenantId, sessionId: session.id, type: 'recebimento', amount: p.amount / 100, methodId: p.methodId, installments: p.installments ?? 1, saleId: sale.id, userId: ctx.userId, note: change > 0 && kindOf(p.methodId) === 'dinheiro' ? `Troco R$ ${change.toFixed(2).replace('.', ',')}` : null } });
         }
 
         if (quote.customer) {
@@ -393,7 +400,7 @@ export class SalesService {
       }),
     ]);
     if (input.customerId && !customer) throw new DomainError('CUSTOMER_NOT_FOUND', 'Cliente não encontrada.');
-    const member = Boolean(customer?.isMember);
+    const member = rules.enabled && Boolean(customer?.isMember);
     const campaigns = await runningCampaigns(db as Tx, tenantId);
 
     const used = new Map<string, number>();
@@ -603,7 +610,7 @@ function toSale(s: SaleFull, doc: { id: string; status: string; number: string |
     partnerCommission: Number(s.partnerCommission),
     total: Number(s.total),
     change: changeNote ? Number(changeNote.replace(',', '.')) : paid > cents(s.total) ? (paid - cents(s.total)) / 100 : 0,
-    payments: s.payments.map((p) => ({ id: p.id, methodName: p.method?.name ?? '—', kind: (p.method?.kind as PaymentKind | undefined) ?? null, amount: Number(p.amount), reversed: Boolean(p.reversal) })),
+    payments: s.payments.map((p) => ({ id: p.id, methodName: p.method?.name ?? '—', kind: (p.method?.kind as PaymentKind | undefined) ?? null, amount: Number(p.amount), installments: p.installments, reversed: Boolean(p.reversal) })),
     notes: s.notes,
     createdAt: s.createdAt.toISOString(),
     canceledAt: s.canceledAt?.toISOString() ?? null,

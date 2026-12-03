@@ -8,6 +8,8 @@ import {
   type CashbackEntry,
   type CashbackEntryType,
   type ClubSettings,
+  type Modules,
+  modulesSchema,
   type Customer,
   type CustomerGoal,
   type CustomerInput,
@@ -246,7 +248,20 @@ export class CustomersService {
 
   async club(ctx: RequestContext): Promise<ClubSettings> {
     const [rules, row] = await Promise.all([clubRules(this.prisma, ctx.tenantId), this.prisma.tenantSetting.findUnique({ where: { tenantId: ctx.tenantId }, select: { ordersEnabled: true, kitchenFromCounter: true } })]);
-    return { ...rules, ordersEnabled: row?.ordersEnabled ?? true, kitchenFromCounter: row?.kitchenFromCounter ?? true };
+    const { enabled: _ligado, ...regras } = rules;
+    return { ...regras, ordersEnabled: row?.ordersEnabled ?? true, kitchenFromCounter: row?.kitchenFromCounter ?? true };
+  }
+
+  /** Módulos que a loja usa (clube, tela de preparo, totem). */
+  async modules(ctx: RequestContext): Promise<Modules> {
+    const row = await this.prisma.tenantSetting.findUnique({ where: { tenantId: ctx.tenantId }, select: { modules: true } });
+    return modulesSchema.parse(row?.modules ?? {});
+  }
+
+  async saveModules(ctx: RequestContext, m: Modules): Promise<Modules> {
+    await this.prisma.tenantSetting.upsert({ where: { tenantId: ctx.tenantId }, create: { tenantId: ctx.tenantId, modules: m }, update: { modules: m } });
+    await this.audit.record(ctx, 'modules.save', 'tenant', ctx.tenantId, m);
+    return m;
   }
 
   async saveClub(ctx: RequestContext, input: ClubSettings): Promise<ClubSettings> {

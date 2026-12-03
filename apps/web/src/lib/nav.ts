@@ -12,6 +12,8 @@ export interface NavItem {
   phase: number;
   /** O que vai ter na tela (mostrado enquanto não fica pronta). */
   description?: string;
+  /** Some do menu quando o módulo está desligado (Configurações › Módulos). */
+  module?: 'clube' | 'preparo' | 'totem';
 }
 
 export interface NavGroup {
@@ -49,7 +51,7 @@ export const NAV: NavGroup[] = [
     key: 'operar',
     label: 'Operar',
     items: [
-      { label: 'Tela de preparo', path: '/preparo', phase: 0, permission: 'order.prepare' },
+      { label: 'Tela de preparo', path: '/preparo', phase: 0, permission: 'order.prepare', module: 'preparo' },
       { label: 'Produtos', path: '/produtos', phase: 0, permission: 'stock.view' },
       { label: 'Estoque', path: '/estoque', phase: 0, permission: 'stock.view' },
       { label: 'Validades', path: '/validades', phase: 0, permission: 'stock.view' },
@@ -106,7 +108,8 @@ export const NAV: NavGroup[] = [
       { label: 'Implantação', path: '/configuracoes/implantacao', phase: 0, permission: 'settings.manage' },
       { label: 'Loja', path: '/configuracoes/lojas', phase: 0, permission: 'settings.manage' },
       { label: 'Usuários', path: '/configuracoes/usuarios', phase: 0, permission: 'user.manage' },
-      { label: 'Clube e cashback', path: '/configuracoes/clube', phase: 0, permission: 'settings.manage' },
+      { label: 'Módulos da loja', path: '/configuracoes/modulos', phase: 0, permission: 'settings.manage' },
+      { label: 'Clube e cashback', path: '/configuracoes/clube', phase: 0, permission: 'settings.manage', module: 'clube' },
       { label: 'Categorias', path: '/configuracoes/categorias', phase: 0, permission: 'product.manage' },
       { label: 'Telas de TV', path: '/configuracoes/tv', phase: 0, permission: 'goal.manage' },
       { label: 'Entrega', path: '/configuracoes/entrega', phase: 0, permission: 'settings.manage' },
@@ -119,8 +122,8 @@ export const NAV: NavGroup[] = [
 ];
 
 /** Só o que a pessoa pode ver; grupo vazio some. */
-export function visibleNav(can: (permission?: string) => boolean): NavGroup[] {
-  return NAV.map((g) => ({ ...g, items: g.items.filter((i) => can(i.permission)) })).filter((g) => g.items.length > 0);
+export function visibleNav(can: (permission?: string) => boolean, modules?: Partial<Record<'clube' | 'preparo' | 'totem', boolean>>): NavGroup[] {
+  return NAV.map((g) => ({ ...g, items: g.items.filter((i) => can(i.permission) && (!i.module || modules?.[i.module] !== false)) })).filter((g) => g.items.length > 0);
 }
 
 /** Itens que ainda não têm tela: viram a página "em construção". */

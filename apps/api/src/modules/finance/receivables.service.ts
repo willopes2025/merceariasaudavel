@@ -12,6 +12,7 @@ import {
   type ReceivableManualInput,
   type ReceivableQuery,
   type ReceivableSettleInput,
+  type InstallmentFee,
   type ReceivablesSummary,
 } from '@mercearia/contracts';
 import { AuditService } from '../../common/audit.service';
@@ -57,7 +58,9 @@ export class ReceivablesService {
         JOIN payment_method pm ON pm.id = m.method_id
         LEFT JOIN sale s ON s.id = m.sale_id
         CROSS JOIN LATERAL (SELECT (m.created_at ${SP})::date AS d) x
-        CROSS JOIN LATERAL (SELECT CASE WHEN m.amount > 0 THEN ROUND(m.amount * pm.fee_pct / 100 + pm.fee_fixed, 2) ELSE 0 END AS fee) f
+        CROSS JOIN LATERAL (SELECT COALESCE((SELECT (e->>'feePct')::numeric FROM jsonb_array_elements(pm.installment_fees) e
+                                             WHERE m.installments BETWEEN (e->>'from')::int AND (e->>'to')::int ORDER BY (e->>'from')::int LIMIT 1), pm.fee_pct) AS pct) t
+        CROSS JOIN LATERAL (SELECT CASE WHEN m.amount > 0 THEN ROUND(m.amount * t.pct / 100 + pm.fee_fixed, 2) ELSE 0 END AS fee) f
        WHERE m.tenant_id = ${tenantId} AND m.type IN ('recebimento', 'estorno') AND m.method_id IS NOT NULL
          AND NOT EXISTS (SELECT 1 FROM receivable r WHERE r.movement_id = m.id)
       ON CONFLICT (movement_id) DO NOTHING`;
@@ -195,7 +198,25 @@ export class ReceivablesService {
   async fees(ctx: RequestContext): Promise<PaymentMethodFees[]> {
     await this.ledger.ensure(ctx.tenantId);
     const ms = await this.prisma.paymentMethod.findMany({ where: { tenantId: ctx.tenantId }, orderBy: [{ active: 'desc' }, { name: 'asc' }] });
-    return ms.map((m) => ({ id: m.id, name: m.name, kind: m.kind, active: m.active, feePct: num(m.feePct), feeFixed: num(m.feeFixed), settleDays: m.settleDays, reconcile: m.reconcile, accountId: m.accountId }));
+    return ms.map((m) => ({ id: m.id, name: m.name, kind: m.kind, active: m.active, feePct: num(m.feePct), feeFixed: num(m.feeFixed), settleDays: m.settleDays, reconcile: m.reconcile, accountId: m.accountId, installmentFees: (m.installmentFees as unknown as InstallmentFee[]) ?? [], maxInstallments: m.maxInstallments }));
+  }
+
+  /** Cria uma forma de pagamento (ex.: a segunda maquininha). */
+  async createMethod(ctx: RequestContext, d: { name: string; kind: string }) {
+    if (await this.prisma.paymentMethod.count({ where: { tenantId: ctx.tenantId, name: d.name } })) throw new ConflictError('METHOD_EXISTS', 'Já existe uma forma de pagamento com esse nome.');
+    const conta = await this.prisma.financialAccount.findFirst({ where: { tenantId: ctx.tenantId, active: true, kind: d.kind === 'dinheiro' ? 'caixa' : 'banco' }, orderBy: { createdAt: 'asc' } });
+    const m = await this.prisma.paymentMethod.create({ data: { tenantId: ctx.tenantId, name: d.name, kind: d.kind, settleDays: d.kind === 'credito' || d.kind === 'debito' ? 1 : 0, accountId: conta?.id ?? null } });
+    await this.audit.record(ctx, 'payment_method.create', 'payment_method', m.id, d);
+    return { id: m.id };
+  }
+
+  async updateMethod(ctx: RequestContext, id: string, d: { name: string; active: boolean }) {
+    const m = await this.prisma.paymentMethod.findFirst({ where: { id, tenantId: ctx.tenantId } });
+    if (!m) throw new NotFoundError('METHOD_NOT_FOUND', 'Forma de pagamento não encontrada.');
+    if (d.name !== m.name && (await this.prisma.paymentMethod.count({ where: { tenantId: ctx.tenantId, name: d.name } }))) throw new ConflictError('METHOD_EXISTS', 'Já existe uma forma de pagamento com esse nome.');
+    await this.prisma.paymentMethod.update({ where: { id }, data: { name: d.name, active: d.active } });
+    await this.audit.record(ctx, 'payment_method.update', 'payment_method', id, d);
+    return { ok: true };
   }
 
   /** Salva as taxas e recalcula o que ainda está a receber (o que já caiu não muda). */
@@ -207,10 +228,12 @@ export class ReceivablesService {
     if (contas.length && (await this.prisma.financialAccount.count({ where: { tenantId: ctx.tenantId, id: { in: contas } } })) !== contas.length) throw new NotFoundError('METHOD_ACCOUNT', 'Conta financeira não encontrada.');
     await this.prisma.$transaction(async (tx) => {
       for (const m of d.methods) {
-        await tx.paymentMethod.update({ where: { id: m.id }, data: { feePct: m.feePct, feeFixed: m.feeFixed, settleDays: m.settleDays, reconcile: m.reconcile, ...(m.accountId !== undefined ? { accountId: m.accountId } : {}) } });
+        await tx.paymentMethod.update({ where: { id: m.id }, data: { feePct: m.feePct, feeFixed: m.feeFixed, settleDays: m.settleDays, reconcile: m.reconcile, ...(m.accountId !== undefined ? { accountId: m.accountId } : {}), ...(m.installmentFees ? { installmentFees: m.installmentFees } : {}), ...(m.maxInstallments ? { maxInstallments: m.maxInstallments } : {}) } });
         await tx.$executeRaw`
           UPDATE receivable SET fee = f.fee, net = gross - f.fee, due_date = sale_date + ${m.settleDays}::int
-            FROM (SELECT id AS rid, CASE WHEN gross > 0 THEN ROUND(gross * ${m.feePct}::numeric / 100 + ${m.feeFixed}::numeric, 2) ELSE 0 END AS fee FROM receivable WHERE method_id = ${m.id} AND status = 'aberto') f
+            FROM (SELECT r.id AS rid, CASE WHEN r.gross > 0 THEN ROUND(r.gross * COALESCE((SELECT (e->>'feePct')::numeric FROM jsonb_array_elements(${JSON.stringify(m.installmentFees ?? [])}::jsonb) e
+                         WHERE COALESCE(cm.installments, 1) BETWEEN (e->>'from')::int AND (e->>'to')::int ORDER BY (e->>'from')::int LIMIT 1), ${m.feePct}::numeric) / 100 + ${m.feeFixed}::numeric, 2) ELSE 0 END AS fee
+                    FROM receivable r LEFT JOIN cash_movement cm ON cm.id = r.movement_id WHERE r.method_id = ${m.id} AND r.status = 'aberto') f
            WHERE id = f.rid`;
       }
     });

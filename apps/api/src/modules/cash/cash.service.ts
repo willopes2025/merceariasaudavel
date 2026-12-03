@@ -55,7 +55,7 @@ export class CashService {
     const order = ['dinheiro', 'pix', 'debito', 'credito', 'outro'];
     return rows
       .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind))
-      .map((m) => ({ id: m.id, name: m.name, kind: m.kind as PaymentKind, active: m.active }));
+      .map((m) => ({ id: m.id, name: m.name, kind: m.kind as PaymentKind, active: m.active, maxInstallments: m.kind === 'credito' ? m.maxInstallments : 1 }));
   }
 
   // ------------------------------------------------------------ consulta
