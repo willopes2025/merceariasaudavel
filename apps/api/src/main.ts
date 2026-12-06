@@ -66,7 +66,15 @@ function serveWebApps(app: NestExpressApplication): void {
   ].filter((bundle) => existsSync(bundle.dir));
 
   for (const bundle of bundles) {
-    app.useStaticAssets(bundle.dir, { prefix: bundle.prefix, index: false });
+    // Arquivos com hash no nome podem ficar no cache por 1 ano. O cabeçalho sai daqui (e não do proxy) para que
+    // uma resposta de erro do proxy, durante a atualização, nunca seja guardada como se fosse o arquivo.
+    app.useStaticAssets(bundle.dir, {
+      prefix: bundle.prefix,
+      index: false,
+      setHeaders: (res, caminho) => {
+        if (/[\\/]assets[\\/]/.test(caminho)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      },
+    });
   }
 
   // Loja online: robots, sitemap e páginas da vitrine com título, descrição,

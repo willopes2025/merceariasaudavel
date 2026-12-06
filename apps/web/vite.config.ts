@@ -13,6 +13,10 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
+        // O "-v2" troca o nome de todos os arquivos: quem guardou um erro no cache (atualização de 06/12) pega o arquivo novo.
+        entryFileNames: 'assets/[name]-[hash]-v2.js',
+        chunkFileNames: 'assets/[name]-[hash]-v2.js',
+        assetFileNames: 'assets/[name]-[hash]-v2[extname]',
         // Bibliotecas mudam pouco: num arquivo à parte, ficam no cache entre versões.
         manualChunks: { react: ['react', 'react-dom', 'react-router-dom'], query: ['@tanstack/react-query'] },
       },
