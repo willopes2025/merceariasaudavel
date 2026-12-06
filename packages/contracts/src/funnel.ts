@@ -59,6 +59,20 @@ export const FUNIS_PADRAO: Array<{ kind: Exclude<FunnelKind, 'outro'>; name: str
 /** Etapas que o sistema move sozinho: card numa etapa criada pela equipe não é mexido. */
 export const ETAPAS_AUTO: Record<string, string[]> = Object.fromEntries(FUNIS_PADRAO.map((f) => [f.kind, f.stages.filter((s) => s.auto).map((s) => s.key)]));
 
+// ───────────── Card do lead no varejo ─────────────
+
+/** Campos do negócio (card) para o varejo. Os da cliente (objetivo, clube, cashback) vêm da ficha dela. */
+export const DEAL_FIELDS: Array<{ key: string; label: string; options?: string[]; showOnCard?: boolean }> = [
+  { key: 'interesse', label: 'Produtos de interesse' },
+  { key: 'como_conheceu', label: 'Como conheceu', options: ['Instagram', 'Indicação de amiga', 'Passou na loja', 'Google', 'iFood', 'Nutri ou personal', 'Anúncio', 'Outro'], showOnCard: true },
+  { key: 'canal', label: 'Como prefere comprar', options: ['Na loja', 'WhatsApp com entrega', 'App', 'iFood', 'Retirada'] },
+  { key: 'frequencia', label: 'Com que frequência compra', options: ['Toda semana', 'A cada 15 dias', 'Todo mês', 'De vez em quando', 'Primeira vez'] },
+  { key: 'orcamento', label: 'Quanto costuma gastar', options: ['Até R$ 100', 'R$ 100 a 300', 'R$ 300 a 600', 'Mais de R$ 600'] },
+];
+
+/** Etiquetas sugeridas (a equipe pode escrever outras). */
+export const DEAL_TAGS = ['Cliente VIP', 'Quer entrega', 'Pediu orçamento', 'Kit presente', 'Atacado', 'Reclamação', 'Parceiro indicou'];
+
 // ───────────── Leitura ─────────────
 
 export interface FunnelStageRow {
@@ -99,6 +113,36 @@ export interface DealCard {
   openTasks: number;
   lateTasks: number;
   unread: number;
+  extra: Record<string, string>;
+  tags: string[];
+}
+
+/** Resumo da cliente e das compras dela, no card. */
+export interface DealCustomer {
+  id: string;
+  name: string;
+  phone: string | null;
+  goal: string | null;
+  isMember: boolean;
+  memberCode: string | null;
+  cashback: number;
+  birthDate: string | null;
+  partnerName: string | null;
+  purchases: number;
+  totalSpent: number;
+  avgTicket: number;
+  lastPurchase: string | null;
+  recentSales: Array<{ id: string; number: number; date: string; total: number; channel: string; items: string }>;
+  repurchase: Array<{ productName: string; dueDate: string; late: boolean }>;
+}
+
+export interface CrmSummary {
+  /** Conversas que pediram a equipe ou estão sem ninguém, aguardando. */
+  waiting: number;
+  mine: number;
+  openConversations: number;
+  lateTasks: number;
+  openTasks: number;
 }
 
 export interface DealEventRow {
@@ -122,6 +166,8 @@ export interface DealTaskRow {
 
 export interface DealDetail extends DealCard {
   lostReason: string | null;
+  funnelName: string;
+  customer: DealCustomer | null;
   customerName: string | null;
   partnerName: string | null;
   events: DealEventRow[];
@@ -141,6 +187,7 @@ export const dealCreateSchema = z.object({
   value: z.coerce.number().min(0).max(10_000_000).default(0),
   assignedTo: z.string().uuid().optional().nullable(),
   note: z.string().trim().max(2000).optional(),
+  conversationId: z.string().uuid().optional().nullable(),
 });
 export type DealCreateInput = z.infer<typeof dealCreateSchema>;
 
@@ -151,6 +198,9 @@ export const dealUpdateSchema = z.object({
   value: z.coerce.number().min(0).max(10_000_000).optional(),
   assignedTo: z.string().uuid().nullable().optional(),
   lostReason: z.string().trim().max(300).nullable().optional(),
+  extra: z.record(z.string().max(40), z.string().trim().max(300)).optional(),
+  tags: z.array(z.string().trim().min(1).max(30)).max(12).optional(),
+  customerId: z.string().uuid().nullable().optional(),
 });
 export type DealUpdateInput = z.infer<typeof dealUpdateSchema>;
 

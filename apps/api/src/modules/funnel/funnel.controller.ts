@@ -44,6 +44,19 @@ export class FunnelController {
     return this.funil.novoFunil(ctx, d.name);
   }
 
+  @Get('summary')
+  @RequiresPermission(PERMISSIONS.customerView)
+  resumo(@Ctx() ctx: RequestContext) {
+    return this.funil.resumo(ctx);
+  }
+
+  /** Card do lead ao lado da conversa do WhatsApp. */
+  @Get('conversation/:id')
+  @RequiresPermission(PERMISSIONS.customerView)
+  porConversa(@Ctx() ctx: RequestContext, @Param('id', uuid) id: string) {
+    return this.funil.porConversa(ctx, id);
+  }
+
   @Get('tasks')
   @RequiresPermission(PERMISSIONS.customerView)
   tarefas(@Ctx() ctx: RequestContext, @Query('todas') todas?: string) {

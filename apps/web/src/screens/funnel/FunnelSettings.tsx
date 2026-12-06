@@ -23,7 +23,7 @@ export function FunnelSettings({ funil, onClose }: { funil: FunnelRow; onClose: 
   );
 }
 
-function Etapas({ funil }: { funil: FunnelRow }) {
+export function Etapas({ funil }: { funil: FunnelRow }) {
   const qc = useQueryClient();
   const [lista, setLista] = useState<Etapa[]>(funil.stages.map((s) => ({ id: s.id, name: s.name, color: s.color, outcome: s.outcome, key: s.key })));
   const auto = new Set(ETAPAS_AUTO[funil.kind] ?? []);
@@ -58,7 +58,7 @@ function Etapas({ funil }: { funil: FunnelRow }) {
   );
 }
 
-function Gatilhos({ funil }: { funil: FunnelRow }) {
+export function Gatilhos({ funil }: { funil: FunnelRow }) {
   const qc = useQueryClient();
   const gs = useQuery({ queryKey: ['gatilhos', funil.id], queryFn: () => api<TriggerRow[]>(`/funnels/${funil.id}/triggers`) });
   const [editar, setEditar] = useState<TriggerRow | 'novo' | null>(null);

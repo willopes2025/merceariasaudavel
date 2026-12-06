@@ -44,6 +44,17 @@ export class BroadcastService {
   ) {}
 
   private async alvos(tenantId: string, seg: BroadcastSegment): Promise<Alvo[]> {
+    if (seg.kind === 'funil') {
+      // Envio em lote: os cards em aberto das etapas escolhidas (um por telefone; quem pediu para não receber fica fora).
+      if (!seg.funnelId) return [];
+      const etapas = seg.stageIds.length ? Prisma.sql`AND d.stage_id IN (${Prisma.join(seg.stageIds)})` : Prisma.empty;
+      return this.prisma.$queryRaw<Alvo[]>`
+        SELECT DISTINCT ON (d.phone) d.customer_id AS id, COALESCE(c.name, d.title) AS name, d.phone, COALESCE(c.cashback_balance, 0) AS cashback
+          FROM deal d LEFT JOIN customer c ON c.id = d.customer_id
+         WHERE d.tenant_id = ${tenantId} AND d.funnel_id = ${seg.funnelId} AND d.status = 'aberto' ${etapas}
+           AND d.phone IS NOT NULL AND length(d.phone) >= 12 AND (c.id IS NULL OR (c.active AND c.allow_whatsapp))
+         ORDER BY d.phone, d.updated_at DESC LIMIT ${LIMITE + 1}`;
+    }
     const dias = seg.days;
     const filtro = {
       todos: Prisma.empty,
@@ -54,7 +65,7 @@ export class BroadcastService {
       recentes: Prisma.sql`AND EXISTS (SELECT 1 FROM sale s WHERE s.customer_id = c.id AND s.status = 'completed' AND s.created_at >= now() - make_interval(days => ${dias}))`,
       sumidos: Prisma.sql`AND EXISTS (SELECT 1 FROM sale s WHERE s.customer_id = c.id AND s.status = 'completed')
                           AND NOT EXISTS (SELECT 1 FROM sale s WHERE s.customer_id = c.id AND s.status = 'completed' AND s.created_at >= now() - make_interval(days => ${dias}))`,
-    }[seg.kind];
+    }[seg.kind as Exclude<typeof seg.kind, 'funil'>];
     const categoria = seg.categoryId
       ? Prisma.sql`AND EXISTS (SELECT 1 FROM sale_item si JOIN sale s ON s.id = si.sale_id WHERE s.customer_id = c.id AND s.status = 'completed' AND si.category_id = ${seg.categoryId})`
       : Prisma.empty;

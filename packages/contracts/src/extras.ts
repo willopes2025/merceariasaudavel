@@ -167,6 +167,7 @@ export const BROADCAST_SEGMENTS = {
   recentes: 'Compraram nos últimos X dias',
   aniversariantes: 'Aniversariantes do mês',
   com_cashback: 'Com cashback para usar',
+  funil: 'Cards de um funil (envio em lote)',
 } as const;
 export type BroadcastSegmentKind = keyof typeof BROADCAST_SEGMENTS;
 
@@ -175,6 +176,9 @@ export const broadcastSegmentSchema = z.object({
   days: z.coerce.number().int().min(1).max(730).default(60),
   /** Só quem comprou algo desta categoria. */
   categoryId: z.string().uuid().nullish(),
+  /** Envio em lote: os cards em aberto destas etapas do funil. */
+  funnelId: z.string().uuid().nullish(),
+  stageIds: z.array(z.string().uuid()).max(20).default([]),
 });
 export type BroadcastSegment = z.infer<typeof broadcastSegmentSchema>;
 

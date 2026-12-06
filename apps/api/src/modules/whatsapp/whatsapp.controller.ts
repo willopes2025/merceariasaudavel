@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req, Res, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req, Res, ServiceUnavailableException } from '@nestjs/common';
 import { cfg as integ } from '../../common/config/integrations';
 import { timingSafeEqual } from 'node:crypto';
 import type { Request, Response } from 'express';
@@ -79,6 +79,20 @@ export class WhatsappController {
   @RequiresPermission(PERMISSIONS.customerManage)
   mudar(@Ctx() ctx: RequestContext, @Param('id', uuid) id: string, @Body(new ZodValidationPipe(mudarSchema)) d: z.infer<typeof mudarSchema>) {
     return this.wa.mudar(ctx, id, d);
+  }
+
+  /** Apaga a conversa do sistema; com ?ignorar=1, as próximas mensagens do número também não entram. */
+  @Delete('conversations/:id')
+  @RequiresPermission(PERMISSIONS.settingsManage)
+  apagar(@Ctx() ctx: RequestContext, @Param('id', uuid) id: string, @Query('ignorar') ignorar?: string) {
+    return this.wa.apagar(ctx, id, ignorar === '1');
+  }
+
+  @Delete('ignored/:phone')
+  @RequiresPermission(PERMISSIONS.settingsManage)
+  liberar(@Ctx() ctx: RequestContext, @Param('phone') phone: string) {
+    if (!/^\d{8,15}$/.test(phone)) throw new BadRequestException('Telefone inválido.');
+    return this.wa.liberar(ctx, phone);
   }
 
   @Post('conversations/:id/messages')

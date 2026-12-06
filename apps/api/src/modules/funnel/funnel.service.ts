@@ -5,7 +5,9 @@ import {
   ETAPAS_AUTO,
   FUNIS_PADRAO,
   type DealCard,
+  type CrmSummary,
   type DealCreateInput,
+  type DealCustomer,
   type DealDetail,
   type DealTaskInput,
   type DealTaskRow,
@@ -144,6 +146,8 @@ export class FunnelService {
       openTasks: nTarefas.get(d.id) ?? 0,
       lateTasks: nAtrasadas.get(d.id) ?? 0,
       unread: d.conversationId ? (naoLidas.get(d.conversationId) ?? 0) : 0,
+      extra: (d.extra && typeof d.extra === 'object' ? d.extra : {}) as Record<string, string>,
+      tags: d.tags,
     }));
   }
 
@@ -167,17 +171,89 @@ export class FunnelService {
         take: 10,
       }),
     ]);
+    const funilNome = (await this.prisma.funnel.findUnique({ where: { id: d.funnelId }, select: { name: true } }))?.name ?? '';
+    const resumoCliente = d.customerId ? await this.resumoCliente(ctx.tenantId, d.customerId) : null;
     const userIds = [...new Set([...eventos.map((e) => e.userId), ...tarefas.map((t) => t.assignedTo)].filter(Boolean) as string[])];
     const nomes = new Map((await this.prisma.appUser.findMany({ where: { tenantId: ctx.tenantId, id: { in: userIds } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
     return {
       ...card!,
       lostReason: d.lostReason,
+      funnelName: funilNome,
+      customer: resumoCliente,
       customerName: cliente?.name ?? null,
       partnerName: parceiro?.name ?? null,
       events: eventos.map((e) => ({ id: e.id, kind: e.kind as 'nota', text: e.text, userName: e.userId ? (nomes.get(e.userId) ?? null) : null, createdAt: e.createdAt.toISOString() })),
       tasks: tarefas.map((t) => this.tarefaRow(t, nomes)),
       others: (d.customerId || d.phone || d.partnerId ? outros : []).map((o) => ({ id: o.id, funnelName: o.funnel.name, stageName: o.stage.name, status: o.status })),
     };
+  }
+
+  /** A cliente no card: clube, cashback, objetivo e as compras (total, ticket, últimas, o que está na hora de repor). */
+  private async resumoCliente(tenantId: string, customerId: string): Promise<DealCustomer | null> {
+    const c = await this.prisma.customer.findFirst({ where: { id: customerId, tenantId }, include: { partner: { select: { name: true } } } });
+    if (!c) return null;
+    const [tot] = await this.prisma.$queryRaw<Array<{ n: number; total: Prisma.Decimal | null; last: Date | null }>>`
+      SELECT count(*)::int AS n, sum(total) AS total, max(created_at) AS last FROM sale WHERE tenant_id = ${tenantId} AND customer_id = ${customerId} AND status = 'completed'`;
+    const vendas = await this.prisma.sale.findMany({
+      where: { tenantId, customerId, status: 'completed' },
+      orderBy: { createdAt: 'desc' },
+      take: 8,
+      select: { id: true, number: true, createdAt: true, total: true, channel: true, items: { select: { description: true, quantity: true }, take: 6 } },
+    });
+    const hoje = new Date();
+    const repor = (await computeRepurchase(this.prisma as never, tenantId, { customerId })).map((r) => {
+      const due = new Date(Date.parse(`${r.lastPurchase}T12:00:00Z`) + r.intervalDays * DIA);
+      return { productName: r.productName, dueDate: due.toISOString().slice(0, 10), late: due < hoje };
+    });
+    const n = tot?.n ?? 0;
+    const total = num(tot?.total);
+    return {
+      id: c.id,
+      name: c.name,
+      phone: c.phone,
+      goal: c.goal,
+      isMember: c.isMember,
+      memberCode: c.memberCode,
+      cashback: num(c.cashbackBalance),
+      birthDate: c.birthDate?.toISOString().slice(0, 10) ?? null,
+      partnerName: c.partner?.name ?? null,
+      purchases: n,
+      totalSpent: total,
+      avgTicket: n ? Math.round((total / n) * 100) / 100 : 0,
+      lastPurchase: tot?.last?.toISOString() ?? null,
+      recentSales: vendas.map((v) => ({ id: v.id, number: v.number, date: v.createdAt.toISOString(), total: num(v.total), channel: v.channel, items: v.items.map((i) => `${num(i.quantity) !== 1 ? `${num(i.quantity)}× ` : ''}${i.description}`).join(', ') })),
+      repurchase: repor,
+    };
+  }
+
+  /** Cards da conversa do WhatsApp (o card do lead ao lado do chat): pela conversa, pela cliente ou pelo telefone. */
+  async porConversa(ctx: RequestContext, conversationId: string): Promise<Array<DealCard & { funnelName: string; stageName: string }>> {
+    await this.garantir(ctx.tenantId);
+    const c = await this.prisma.waConversation.findFirst({ where: { id: conversationId, tenantId: ctx.tenantId }, select: { id: true, phone: true, customerId: true } });
+    if (!c) throw new NotFoundError('conversa', conversationId);
+    const deals = await this.prisma.deal.findMany({
+      where: { tenantId: ctx.tenantId, OR: [{ conversationId: c.id }, ...(c.customerId ? [{ customerId: c.customerId }] : []), { phone: { in: phoneVariants(c.phone) } }] },
+      include: { funnel: { select: { name: true, position: true } }, stage: { select: { name: true } } },
+      orderBy: [{ status: 'asc' }, { updatedAt: 'desc' }],
+      take: 10,
+    });
+    // Card de outra origem (cliente, parceiro) com o mesmo telefone: passa a apontar para esta conversa.
+    for (const d of deals) if (!d.conversationId) await this.prisma.deal.update({ where: { id: d.id }, data: { conversationId: c.id } });
+    const cards = await this.cartoes(ctx.tenantId, deals);
+    return cards.map((x, i) => ({ ...x, conversationId: c.id, funnelName: deals[i]!.funnel.name, stageName: deals[i]!.stage.name }));
+  }
+
+  /** Números do topo da central: fila de espera, conversas comigo e tarefas. */
+  async resumo(ctx: RequestContext): Promise<CrmSummary> {
+    const agora = new Date();
+    const [waiting, mine, openConversations, lateTasks, openTasks] = await Promise.all([
+      this.prisma.waConversation.count({ where: { tenantId: ctx.tenantId, status: 'aberta', unread: { gt: 0 }, OR: [{ needsHuman: true }, { assignedTo: null, aiEnabled: false }] } }),
+      this.prisma.waConversation.count({ where: { tenantId: ctx.tenantId, status: 'aberta', assignedTo: ctx.userId } }),
+      this.prisma.waConversation.count({ where: { tenantId: ctx.tenantId, status: 'aberta', unread: { gt: 0 } } }),
+      this.prisma.dealTask.count({ where: { tenantId: ctx.tenantId, doneAt: null, dueAt: { lt: agora }, OR: [{ assignedTo: ctx.userId }, { assignedTo: null }] } }),
+      this.prisma.dealTask.count({ where: { tenantId: ctx.tenantId, doneAt: null, OR: [{ assignedTo: ctx.userId }, { assignedTo: null }] } }),
+    ]);
+    return { waiting, mine, openConversations, lateTasks, openTasks };
   }
 
   private tarefaRow(t: Prisma.DealTaskGetPayload<object>, nomes: Map<string, string>, dealTitle?: string): DealTaskRow {
@@ -212,7 +288,15 @@ export class FunnelService {
     } else if (phone) {
       customerId = (await this.prisma.customer.findFirst({ where: { tenantId: ctx.tenantId, phone: { in: phoneVariants(phone) } }, select: { id: true } }))?.id ?? null;
     }
-    const conversa = phone ? await this.prisma.waConversation.findFirst({ where: { tenantId: ctx.tenantId, phone: { in: phoneVariants(phone) } }, select: { id: true } }) : null;
+    const conversa = d.conversationId
+      ? await this.prisma.waConversation.findFirst({ where: { id: d.conversationId, tenantId: ctx.tenantId }, select: { id: true, phone: true, customerId: true } })
+      : phone
+        ? await this.prisma.waConversation.findFirst({ where: { tenantId: ctx.tenantId, phone: { in: phoneVariants(phone) } }, select: { id: true, phone: true, customerId: true } })
+        : null;
+    if (conversa) {
+      phone ??= conversa.phone;
+      customerId ??= conversa.customerId;
+    }
     const deal = await this.novo(ctx.tenantId, {
       funnelId: f.id,
       stage: etapa,
@@ -239,6 +323,16 @@ export class FunnelService {
     if (d.phone !== undefined) dados.phone = so(d.phone);
     if (d.value !== undefined) dados.value = d.value;
     if (d.lostReason !== undefined) dados.lostReason = d.lostReason;
+    if (d.extra !== undefined) {
+      const atualExtra = (atual.extra && typeof atual.extra === 'object' ? atual.extra : {}) as Record<string, string>;
+      const novo = Object.fromEntries(Object.entries({ ...atualExtra, ...d.extra }).filter(([, v]) => v !== ''));
+      dados.extra = novo;
+    }
+    if (d.tags !== undefined) dados.tags = [...new Set(d.tags)];
+    if (d.customerId !== undefined) {
+      if (d.customerId && !(await this.prisma.customer.findFirst({ where: { id: d.customerId, tenantId: ctx.tenantId }, select: { id: true } }))) throw new NotFoundError('cliente', d.customerId);
+      dados.customerId = d.customerId;
+    }
     if (d.assignedTo !== undefined && d.assignedTo !== atual.assignedTo) {
       if (d.assignedTo && !(await this.prisma.appUser.findFirst({ where: { id: d.assignedTo, tenantId: ctx.tenantId, status: 'active' } }))) throw new NotFoundError('usuário', d.assignedTo);
       dados.assignedTo = d.assignedTo;

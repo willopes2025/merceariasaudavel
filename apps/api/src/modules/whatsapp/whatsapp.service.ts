@@ -1,3 +1,4 @@
+import { AuditService } from '../../common/audit.service';
 import { randomBytes } from 'node:crypto';
 import { BadRequestException, Injectable, Logger, NotFoundException, type OnModuleInit } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -29,6 +30,7 @@ export class WhatsappService implements OnModuleInit {
     private readonly prisma: PrismaService,
     private readonly sender: WhatsappSender,
     private readonly shop: ShopService,
+    private readonly audit: AuditService,
   ) {}
 
   onModuleInit() {
@@ -49,7 +51,10 @@ export class WhatsappService implements OnModuleInit {
   }
 
   async salvarConfig(tenantId: string, input: unknown) {
-    const d = waConfigSchema.parse(input);
+    // Tela antiga que não manda a lista de ignorados: mantém a que está gravada.
+    const atual = await this.config(tenantId);
+    const bruto = (input ?? {}) as Record<string, unknown>;
+    const d = waConfigSchema.parse({ ...bruto, ignorados: bruto.ignorados ?? atual.ignorados });
     await this.prisma.tenantSetting.upsert({ where: { tenantId }, create: { tenantId, whatsappConfig: d }, update: { whatsappConfig: d } });
     return d;
   }
@@ -82,7 +87,9 @@ export class WhatsappService implements OnModuleInit {
     const t = await this.shop.tenant(slug);
     const cfg = await this.config(t.tenantId);
     let novas = 0;
+    const ignorados = new Set(cfg.ignorados);
     for (const m of entrada.messages) {
+      if (phoneVariants(m.phone).some((v) => ignorados.has(v))) continue;
       const conv = await this.conversaPara(t.tenantId, m.phone, m.fromMe ? null : m.name);
       const texto = m.text || (m.media ? MIDIA[m.media] ?? m.media : '');
       try {
@@ -232,6 +239,29 @@ export class WhatsappService implements OnModuleInit {
     }
     await this.prisma.waConversation.update({ where: { id: c.id }, data });
     return this.abrir(ctx, id);
+  }
+
+  /**
+   * Apaga a conversa do sistema (no celular ela continua). Com `ignorar`, as próximas mensagens desse número
+   * também não entram (ex.: conversa pessoal no número da loja).
+   */
+  async apagar(ctx: RequestContext, id: string, ignorar: boolean) {
+    const c = await this.minha(ctx, id);
+    await this.prisma.waConversation.delete({ where: { id: c.id } });
+    if (ignorar) {
+      const cfg = await this.config(ctx.tenantId);
+      const lista = [...new Set([...cfg.ignorados, ...phoneVariants(c.phone)])];
+      await this.salvarConfig(ctx.tenantId, { ...cfg, ignorados: lista });
+    }
+    await this.audit.record(ctx, 'whatsapp.delete', 'wa_conversation', c.id, { ignorado: ignorar });
+    return { ok: true };
+  }
+
+  /** Volta a receber as mensagens de um número ignorado. */
+  async liberar(ctx: RequestContext, phone: string) {
+    const cfg = await this.config(ctx.tenantId);
+    const sai = new Set(phoneVariants(phone));
+    return this.salvarConfig(ctx.tenantId, { ...cfg, ignorados: cfg.ignorados.filter((p) => !sai.has(p)) });
   }
 
   /** Começa (ou abre) a conversa com um telefone ou uma cliente cadastrada. */

@@ -1,3 +1,4 @@
+import { LeadPanel } from '../funnel/LeadPanel';
 import { EvolutionConnect } from '../../components/EvolutionConnect';
 import { Link } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -12,11 +13,11 @@ import { Empty, ErrorBox, Field, Loading, PageHeader } from '../../components/ui
  * produto e carrinho (link da loja online) dentro da conversa.
  */
 
-interface Status { ligado: boolean; provedor: 'evolution' | 'zapi' | 'meta' | 'webhook' | 'teste' | null; janela24h: boolean; modelos: boolean; slug: string | null; ia: { ligado: boolean; nome: string }; entrada: string | null; faltaSegredo: boolean }
+export interface Status { ligado: boolean; provedor: 'evolution' | 'zapi' | 'meta' | 'webhook' | 'teste' | null; janela24h: boolean; modelos: boolean; slug: string | null; ia: { ligado: boolean; nome: string }; entrada: string | null; faltaSegredo: boolean }
 interface Resumo { id: string; phone: string; name: string | null; customerId: string | null; status: 'aberta' | 'resolvida'; assignedTo: string | null; aiEnabled: boolean; needsHuman: boolean; unread: number; lastMessageAt: string; lastPreview: string | null; janelaAberta: boolean; janelaFechaEm: string | null }
 interface Mensagem { id: string; direction: 'in' | 'out'; author: 'cliente' | 'equipe' | 'ia' | 'sistema'; userName: string | null; text: string; media: string | null; status: string; error: string | null; createdAt: string }
 interface Conversa extends Resumo { assignedName: string | null; customer: { id: string; name: string; isMember: boolean; cashback: number; memberCode: string | null; allowWhatsapp: boolean } | null; messages: Mensagem[] }
-interface ConfigIa { ligado: boolean; nome: string; instrucoes: string; maxRespostas: number; pausarQuandoEquipeResponde: boolean }
+interface ConfigIa { ligado: boolean; nome: string; instrucoes: string; maxRespostas: number; pausarQuandoEquipeResponde: boolean; ignorados?: string[] }
 
 const FILTROS: [string, string][] = [['abertas', 'Abertas'], ['equipe', 'Precisam da equipe'], ['ia', 'IA atendendo'], ['minhas', 'Minhas'], ['resolvidas', 'Resolvidas']];
 const PROVEDOR: Record<string, string> = { evolution: 'Evolution API (QR Code)', zapi: 'Z-API (número por QR Code)', meta: 'API oficial do WhatsApp (Meta)', webhook: 'Webhook (Make, n8n, ponte)', teste: 'Teste (não envia nada)' };
@@ -57,7 +58,7 @@ export function WhatsappScreen() {
   );
 }
 
-function Atendimento({ status }: { status: Status }) {
+export function Atendimento({ status }: { status: Status }) {
   const [filtro, setFiltro] = useState('abertas');
   const [busca, setBusca] = useState('');
   const [sel, setSel] = useState<string | null>(() => new URLSearchParams(window.location.search).get('c'));
@@ -65,7 +66,7 @@ function Atendimento({ status }: { status: Status }) {
   const lista = useQuery({ queryKey: ['wa', 'lista', filtro, busca], queryFn: () => api<Resumo[]>(`/whatsapp/conversations?filtro=${filtro}&busca=${encodeURIComponent(busca)}`), refetchInterval: 5000 });
   const atual = sel ?? lista.data?.[0]?.id ?? null;
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[320px_1fr]">
+    <div className="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[270px_minmax(0,1fr)_360px]">
       <aside className="card flex max-h-[60vh] flex-col overflow-hidden lg:max-h-[calc(100vh-230px)]">
         <div className="space-y-2 border-b border-slate-200 p-3">
           <div className="flex gap-2">
@@ -100,7 +101,8 @@ function Atendimento({ status }: { status: Status }) {
           ))}
         </div>
       </aside>
-      {nova ? <NovaConversa aoCriar={(id) => { setNova(false); setSel(id); setFiltro('abertas'); }} aoFechar={() => setNova(false)} /> : atual ? <Chat key={atual} id={atual} status={status} /> : <div className="card p-10 text-center text-sm text-ink-soft">Quando uma cliente mandar mensagem, a conversa aparece aqui.</div>}
+      {nova ? <NovaConversa aoCriar={(id) => { setNova(false); setSel(id); setFiltro('abertas'); }} aoFechar={() => setNova(false)} /> : atual ? <Chat key={atual} id={atual} status={status} onApagada={() => setSel(null)} /> : <div className="card p-10 text-center text-sm text-ink-soft">Quando uma cliente mandar mensagem, a conversa aparece aqui.</div>}
+      {!nova && atual && <div className="lg:col-span-2 xl:col-span-1"><LeadPanel key={atual} conversationId={atual} /></div>}
     </div>
   );
 }
@@ -138,7 +140,7 @@ function NovaConversa({ aoCriar, aoFechar }: { aoCriar: (id: string) => void; ao
   );
 }
 
-function Chat({ id, status }: { id: string; status: Status }) {
+export function Chat({ id, status, onApagada }: { id: string; status: Status; onApagada?: () => void }) {
   const qc = useQueryClient();
   const [texto, setTexto] = useState('');
   const [painel, setPainel] = useState<'produtos' | 'cliente' | null>(null);
@@ -147,6 +149,14 @@ function Chat({ id, status }: { id: string; status: Status }) {
   const atualizar = () => { qc.invalidateQueries({ queryKey: ['wa', 'conversa', id] }); qc.invalidateQueries({ queryKey: ['wa', 'lista'] }); };
   const enviar = useMutation({ mutationFn: (t: string) => api(`/whatsapp/conversations/${id}/messages`, { method: 'POST', json: { texto: t } }), onSuccess: () => { setTexto(''); atualizar(); }, onError: atualizar });
   const mudar = useMutation({ mutationFn: (d: Record<string, unknown>) => api(`/whatsapp/conversations/${id}`, { method: 'PATCH', json: d }), onSuccess: atualizar });
+  const apagar = useMutation({
+    mutationFn: (ignorar: boolean) => api(`/whatsapp/conversations/${id}?ignorar=${ignorar ? 1 : 0}`, { method: 'DELETE' }),
+    onSuccess: () => { window.history.replaceState(null, '', '/whatsapp'); onApagada?.(); void qc.invalidateQueries({ queryKey: ['wa'] }); },
+  });
+  const pedirApagar = () => {
+    if (!confirm('Apagar esta conversa do sistema? Ela some do atendimento (no celular continua).')) return;
+    apagar.mutate(confirm('Ignorar também as próximas mensagens deste número?\n\nOK = ignorar (ex.: conversa pessoal)\nCancelar = só apagar esta conversa'));
+  };
   const total = c.data?.messages.length ?? 0;
   useEffect(() => { fim.current?.scrollIntoView({ block: 'end' }); }, [total]);
   if (c.isLoading) return <Loading />;
@@ -176,6 +186,7 @@ function Chat({ id, status }: { id: string; status: Status }) {
             <button className="btn-ghost px-3 py-1.5 text-xs" disabled={mudar.isPending} onClick={() => mudar.mutate({ assumir: !d.assignedTo })}>{d.assignedTo ? 'Soltar' : 'Assumir'}</button>
             <button className="btn-ghost px-3 py-1.5 text-xs" onClick={() => setPainel(painel === 'cliente' ? null : 'cliente')}>{d.customer ? 'Cliente' : 'Vincular cliente'}</button>
             <button className="btn-ghost px-3 py-1.5 text-xs" disabled={mudar.isPending} onClick={() => mudar.mutate({ status: d.status === 'aberta' ? 'resolvida' : 'aberta' })}>{d.status === 'aberta' ? '✓ Resolver' : 'Reabrir'}</button>
+            {can('settings.manage') && <button className="btn-ghost px-3 py-1.5 text-xs text-red-700" disabled={apagar.isPending} onClick={pedirApagar} title="Apagar a conversa do sistema (ex.: conversa pessoal)">Apagar</button>}
           </>
         )}
       </div>
@@ -320,7 +331,7 @@ function Cliente({ conversa, aoMudar }: { conversa: Conversa; aoMudar: (customer
   );
 }
 
-function Configurar({ status }: { status: Status }) {
+export function Configurar({ status }: { status: Status }) {
   const qc = useQueryClient();
   const cfg = useQuery({ queryKey: ['wa', 'config'], queryFn: () => api<ConfigIa>('/whatsapp/config') });
   const [f, setF] = useState<ConfigIa | null>(null);
@@ -360,11 +371,32 @@ function Configurar({ status }: { status: Status }) {
           </Field>
         )}
         {status.faltaSegredo && <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-800">Falta gerar o segredo de entrada em <Link className="font-medium text-brand underline" to="/configuracoes/integracoes">Configurações → Integrações</Link>: sem ele as mensagens das clientes não entram.</div>}
+        <Ignorados lista={cfg.data.ignorados ?? []} />
         <div className="space-y-2 text-ink-soft">
           <p><b className="text-ink">Para conectar</b>, a gestão escolhe o provedor (Z-API ou API oficial da Meta) e cola as chaves em <Link className="font-medium text-brand underline" to="/configuracoes/integracoes">Configurações → Integrações</Link>. Vale na hora, sem reiniciar.</p>
           <p>Na API oficial, fora das 24 h só vão modelos aprovados.</p>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Números ignorados: as mensagens deles não entram no atendimento (ex.: conversas pessoais no número da loja). */
+function Ignorados({ lista }: { lista: string[] }) {
+  const qc = useQueryClient();
+  const liberar = useMutation({ mutationFn: (p: string) => api(`/whatsapp/ignored/${p}`, { method: 'DELETE' }), onSuccess: () => qc.invalidateQueries({ queryKey: ['wa'] }) });
+  const unicos = [...new Map(lista.filter((p) => p.startsWith('55')).map((p) => [p.length === 12 ? `${p.slice(0, 4)}9${p.slice(4)}` : p, p])).keys()];
+  if (!unicos.length) return null;
+  return (
+    <div className="space-y-1">
+      <p className="font-medium text-ink">Números ignorados</p>
+      <p className="text-xs text-ink-soft">As mensagens destes números não entram no atendimento.</p>
+      {unicos.map((p) => (
+        <div key={p} className="flex items-center gap-3">
+          <span>{formatPhone(p)}</span>
+          <button className="text-xs text-brand underline" disabled={liberar.isPending} onClick={() => liberar.mutate(p)}>voltar a receber</button>
+        </div>
+      ))}
     </div>
   );
 }

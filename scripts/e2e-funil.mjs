@@ -173,6 +173,41 @@ try {
     ok(await call(`/funnels/deals/${card.id}`, { ...T, method: 'PATCH', body: { stageId: etapa('clientes', 'primeira').id } }));
     ok(await call(`/funnels/${F.clientes.id}/stages`, { ...T, method: 'PUT', body: { stages: st } }));
   });
+
+  await check('card do lead no varejo: campos, etiquetas, compras e card pela conversa', async () => {
+    let d = ok(await call(`/funnels/deals/${cardWa.id}`, { ...T, method: 'PATCH', body: { extra: { como_conheceu: 'Instagram', interesse: 'Whey e pasta de amendoim' }, tags: ['Cliente VIP', 'Quer entrega', 'Cliente VIP'] } }));
+    assert.deepEqual(d.extra, { como_conheceu: 'Instagram', interesse: 'Whey e pasta de amendoim' });
+    assert.deepEqual(d.tags, ['Cliente VIP', 'Quer entrega']);
+    d = ok(await call(`/funnels/deals/${cardWa.id}`, { ...T, method: 'PATCH', body: { extra: { interesse: '' } } }));
+    assert.deepEqual(d.extra, { como_conheceu: 'Instagram' }, 'campo vazio sai');
+    assert.equal(d.funnelName, F.atendimento.name);
+    assert.equal(d.customer.purchases, 1);
+    assert.equal(d.customer.totalSpent, 149.9);
+    assert.match(d.customer.recentSales[0].items, /Whey Funil/);
+    const daConversa = ok(await call(`/funnels/conversation/${cardWa.conversationId}`, T));
+    assert.ok(daConversa.some((c) => c.id === cardWa.id) && daConversa.some((c) => c.funnelName === F.clientes.name), 'o card de atendimento e o de clientes aparecem ao lado da conversa');
+    const r = ok(await call('/funnels/summary', T));
+    assert.ok(typeof r.waiting === 'number' && typeof r.openTasks === 'number');
+  });
+
+  await check('envio em lote: os cards em aberto das etapas escolhidas', async () => {
+    const p = ok(await call('/broadcasts/preview', { ...T, method: 'POST', body: { kind: 'funil', funnelId: F.clientes.id, stageIds: [etapa('clientes', 'primeira').id] } }));
+    assert.ok(p.count >= 1);
+    const nada = ok(await call('/broadcasts/preview', { ...T, method: 'POST', body: { kind: 'funil', funnelId: F.clientes.id, stageIds: [etapa('clientes', 'inativa').id] } }));
+    assert.ok(nada.count < p.count || nada.count === 0);
+  });
+
+  await check('apagar conversa e ignorar o número: as próximas mensagens não entram', async () => {
+    const outro = `55849${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
+    ok(await call(`/whatsapp/in/${SLUG}/${SEGREDO}`, { method: 'POST', body: { phone: outro, name: 'Pessoal', message: 'oi amor', id: `pes-${tag}-1` } }));
+    const conv = (await db.query(`SELECT id FROM wa_conversation WHERE phone = $1`, [outro])).rows[0];
+    ok(await call(`/whatsapp/conversations/${conv.id}?ignorar=1`, { ...T, method: 'DELETE' }));
+    assert.equal((await db.query(`SELECT count(*)::int AS n FROM wa_conversation WHERE phone = $1`, [outro])).rows[0].n, 0);
+    assert.equal(ok(await call(`/whatsapp/in/${SLUG}/${SEGREDO}`, { method: 'POST', body: { phone: outro, message: 'de novo', id: `pes-${tag}-2` } })).recebidas, 0);
+    ok(await call(`/whatsapp/ignored/${outro}`, { ...T, method: 'DELETE' }));
+    assert.equal(ok(await call(`/whatsapp/in/${SLUG}/${SEGREDO}`, { method: 'POST', body: { phone: outro, message: 'voltei', id: `pes-${tag}-3` } })).recebidas, 1);
+    await db.query(`DELETE FROM wa_conversation WHERE phone = $1`, [outro]);
+  });
 } finally {
   for (const id of gatilhosCriados) await call(`/funnels/triggers/${id}`, { ...T, method: 'DELETE' });
   await db.end();

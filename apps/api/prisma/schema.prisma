@@ -1930,6 +1930,9 @@ model Deal {
   /// aberto | ganho | perdido (segue a etapa)
   status         String   @default("aberto")
   lostReason     String?  @map("lost_reason")
+  /// Campos do negócio no varejo (interesse, como conheceu, canal preferido...).
+  extra          Json     @default("{}")
+  tags           String[] @default([])
   source         String?
   stageEnteredAt DateTime @default(now()) @map("stage_entered_at")
   createdAt      DateTime @default(now()) @map("created_at")

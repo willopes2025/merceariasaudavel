@@ -22,7 +22,7 @@ export function BroadcastScreen() {
   );
 }
 
-function Disparos() {
+export function Disparos() {
   const qc = useQueryClient();
   const [novo, setNovo] = useState(false);
   const [ver, setVer] = useState<Broadcast | null>(null);
@@ -77,7 +77,7 @@ function Novo({ onClose, onDone }: { onClose: () => void; onDone: () => void }) 
       <div className="space-y-4">
         <Field label="Nome do disparo (só para você)"><input className="input" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Black Friday membros" autoFocus /></Field>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Para quem"><select className="input" value={grupo} onChange={(e) => setGrupo(e.target.value as BroadcastSegmentKind)}>{Object.entries(BROADCAST_SEGMENTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+          <Field label="Para quem"><select className="input" value={grupo} onChange={(e) => setGrupo(e.target.value as BroadcastSegmentKind)}>{Object.entries(BROADCAST_SEGMENTS).filter(([k]) => k !== 'funil').map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
           {COM_DIAS.includes(grupo) && <Field label="Dias"><input className="input w-28" type="number" min={1} max={730} value={dias} onChange={(e) => setDias(e.target.value)} /></Field>}
           <Field label="Só quem já comprou da categoria"><select className="input" value={categoria} onChange={(e) => setCategoria(e.target.value)}><option value="">Qualquer categoria</option>{categorias.data?.filter((c) => c.active).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
         </div>
