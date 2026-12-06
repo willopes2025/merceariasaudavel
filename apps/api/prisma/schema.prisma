@@ -2053,3 +2053,46 @@ model TriggerRun {
   @@index([triggerId, dealId, createdAt], map: "trigger_run_deal_idx")
   @@map("trigger_run")
 }
+
+/// Chamado de suporte aberto pela equipe da loja; vai para o Hub da Wide pela ponte (HUB_CHAVE).
+model SupportTicket {
+  id            String    @id @default(uuid())
+  tenantId      String    @map("tenant_id")
+  number        Int       @default(autoincrement())
+  subject       String
+  description   String
+  /// erro | duvida | melhoria | financeiro | acesso | outro
+  category      String    @default("duvida")
+  urgent        Boolean   @default(false)
+  /// enviando (ainda não chegou no Hub) | aberto | andamento | aguardando_cliente | resolvido | fechado
+  status        String    @default("enviando")
+  hubNumber     Int?      @map("hub_number")
+  hubToken      String?   @map("hub_token")
+  hubSyncedAt   DateTime? @map("hub_synced_at") @db.Timestamptz(6)
+  createdBy     String?   @map("created_by")
+  createdByName String?   @map("created_by_name")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  messages SupportMessage[]
+
+  @@index([tenantId, createdAt], map: "support_ticket_tenant_idx")
+  @@map("support_ticket")
+}
+
+model SupportMessage {
+  id        String   @id @default(uuid())
+  tenantId  String   @map("tenant_id")
+  ticketId  String   @map("ticket_id")
+  /// loja | wide
+  author    String
+  name      String?
+  text      String
+  sentToHub Boolean  @default(false) @map("sent_to_hub")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt], map: "support_message_ticket_idx")
+  @@map("support_message")
+}

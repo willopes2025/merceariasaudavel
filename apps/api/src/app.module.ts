@@ -37,6 +37,7 @@ import { AdminModule } from './modules/admin/admin.module';
 import { IfoodModule } from './modules/ifood/ifood.module';
 import { TrafficModule } from './modules/traffic/traffic.module';
 import { SetupModule } from './modules/setup/setup.module';
+import { SupportModule } from './modules/support/support.module';
 import { IntegrationsModule } from './modules/integrations/integrations.module';
 import { FunnelModule } from './modules/funnel/funnel.module';
 import { BroadcastModule } from './modules/broadcast/broadcast.module';
@@ -83,6 +84,7 @@ import { BroadcastModule } from './modules/broadcast/broadcast.module';
     IfoodModule,
     TrafficModule,
     SetupModule,
+    SupportModule,
     IntegrationsModule,
     FunnelModule,
   ],

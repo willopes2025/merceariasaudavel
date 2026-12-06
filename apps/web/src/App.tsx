@@ -84,6 +84,7 @@ const ImportScreen = screen(() => import('./screens/admin/ImportScreen'), (m) =>
 const BroadcastScreen = screen(() => import('./screens/broadcast/BroadcastScreen'), (m) => m.BroadcastScreen);
 const IfoodScreen = screen(() => import('./screens/ifood/IfoodScreen'), (m) => m.IfoodScreen);
 const TrafficScreen = screen(() => import('./screens/traffic/TrafficScreen'), (m) => m.TrafficScreen);
+const SupportScreen = screen(() => import('./screens/support/SupportScreen'), (m) => m.SupportScreen);
 const SetupScreen = screen(() => import('./screens/setup/SetupScreen'), (m) => m.SetupScreen);
 const MyPasswordScreen = screen(() => import('./screens/ChangePasswordScreen'), (m) => function MinhaSenha() { return <m.ChangePasswordScreen onDone={() => undefined} />; });
 const DealPage = screen(() => import('./screens/funnel/DealPage'), (m) => m.DealPage);
@@ -224,6 +225,7 @@ export function App() {
             <Route path="configuracoes/importar" element={<ImportScreen />} />
             <Route path="ajuda" element={<HelpScreen />} />
             <Route path="configuracoes/implantacao" element={<SetupScreen />} />
+            <Route path="suporte" element={<SupportScreen />} />
             <Route path="minha-senha" element={<MyPasswordScreen />} />
             <Route path="configuracoes/modulos" element={<ModulesScreen />} />
             <Route path="configuracoes/integracoes" element={<IntegrationsScreen />} />

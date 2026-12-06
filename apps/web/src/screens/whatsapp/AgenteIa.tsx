@@ -19,7 +19,7 @@ export interface ConfigIa {
   reserva: boolean;
   reservaMin: number;
   horario: { ativo: boolean; dias: number[]; inicio: string; fim: string; avisoFora: boolean; mensagemFora: string };
-  ferramentas: { catalogo: boolean; carrinho: boolean; loja: boolean; conta: boolean; pedidos: boolean };
+  ferramentas: { catalogo: boolean; carrinho: boolean; loja: boolean; conta: boolean; pedidos: boolean; funil: boolean; tarefas: boolean };
   memoriaClientes: boolean;
   baloes: boolean;
   especialistas: Especialista[];
@@ -34,6 +34,8 @@ const FERRAMENTAS: Array<[keyof ConfigIa['ferramentas'], string, string]> = [
   ['loja', 'Informações da loja', 'Endereço, entrega (bairros, taxa, prazo), clube de membros e campanhas.'],
   ['conta', 'Conta da cliente', 'Se é membro, saldo de cashback e número do cartão (só da própria cliente).'],
   ['pedidos', 'Pedidos da cliente', 'Situação dos últimos pedidos do app e da loja online.'],
+  ['funil', 'Mover o lead no funil', 'Põe o card da conversa na etapa certa do funil de Atendimento e vendas.'],
+  ['tarefas', 'Deixar tarefa no lead', 'Cria tarefa para a equipe com o resumo, o que a pessoa quer e o próximo passo (sempre que passa para a equipe).'],
 ];
 const chave = (nome: string) => nome.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 30) || 'especialista';
 

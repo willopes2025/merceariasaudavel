@@ -25,6 +25,10 @@ export const ferramentasIaSchema = z.object({
   loja: z.boolean().default(true),
   conta: z.boolean().default(true),
   pedidos: z.boolean().default(true),
+  /** Move o card da conversa no funil de atendimento. */
+  funil: z.boolean().default(true),
+  /** Deixa tarefa no card com o resumo e o próximo passo. */
+  tarefas: z.boolean().default(true),
 });
 export type FerramentasIa = z.infer<typeof ferramentasIaSchema>;
 

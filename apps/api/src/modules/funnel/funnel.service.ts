@@ -469,6 +469,47 @@ export class FunnelService {
     return novo;
   }
 
+  // ───────────── Para o agente de IA do WhatsApp ─────────────
+
+  /** Etapas do funil de atendimento (a IA move o card por elas). */
+  async etapasAtendimento(tenantId: string) {
+    const f = await this.prisma.funnel.findFirst({ where: { tenantId, kind: 'atendimento', active: true }, orderBy: { createdAt: 'asc' } });
+    if (!f) return null;
+    const etapas = await this.prisma.funnelStage.findMany({ where: { funnelId: f.id }, orderBy: { position: 'asc' } });
+    return { funil: f, etapas };
+  }
+
+  /** Card aberto da conversa no funil de atendimento; cria em "Novo contato" se ainda não tiver. */
+  async cardDaConversa(tenantId: string, conversationId: string) {
+    const a = await this.etapasAtendimento(tenantId);
+    if (!a) return null;
+    const aberto = await this.prisma.deal.findFirst({ where: { funnelId: a.funil.id, conversationId, status: 'aberto' }, orderBy: { createdAt: 'desc' } });
+    if (aberto) return { deal: aberto, ...a };
+    const c = await this.prisma.waConversation.findUnique({ where: { id: conversationId }, select: { phone: true, name: true, customerId: true, assignedTo: true } });
+    const inicio = a.etapas.find((e) => e.key === 'novo') ?? a.etapas[0];
+    if (!c || !inicio) return null;
+    const deal = await this.novo(tenantId, { funnelId: a.funil.id, stage: inicio, title: c.name || `+${c.phone}`, phone: c.phone, customerId: c.customerId, conversationId, assignedTo: c.assignedTo, source: 'whatsapp', texto: 'Chegou pelo WhatsApp.' });
+    return { deal, ...a };
+  }
+
+  async moverPelaIa(tenantId: string, dealId: string, stageId: string, motivo: string) {
+    const deal = await this.prisma.deal.findFirst({ where: { id: dealId, tenantId } });
+    const etapa = deal && (await this.prisma.funnelStage.findFirst({ where: { id: stageId, funnelId: deal.funnelId } }));
+    if (!deal || !etapa) throw new Error('etapa não encontrada');
+    return this.mover(tenantId, deal, etapa, { quem: 'IA', motivo });
+  }
+
+  /** Tarefa para a equipe no card, com o resumo na linha do tempo. */
+  async tarefaPelaIa(tenantId: string, dealId: string, titulo: string, resumo: string) {
+    const deal = await this.prisma.deal.findFirst({ where: { id: dealId, tenantId }, select: { id: true, assignedTo: true } });
+    if (!deal) throw new Error('card não encontrado');
+    await this.evento(tenantId, deal.id, 'nota', `Resumo da IA: ${resumo}`.slice(0, 2000));
+    const t = await this.prisma.dealTask.create({ data: { tenantId, dealId: deal.id, title: titulo.slice(0, 200), dueAt: new Date(Date.now() + 2 * 3600_000), assignedTo: deal.assignedTo } });
+    await this.evento(tenantId, deal.id, 'tarefa', `Tarefa criada pela IA: ${t.title}`);
+    await this.prisma.deal.update({ where: { id: deal.id }, data: { updatedAt: new Date() } });
+    return t;
+  }
+
   // ───────────── Funis que andam sozinhos ─────────────
 
   /** A cada 30 s: conversa nova vira card; resposta, carrinho e compra movem o card de atendimento. */
