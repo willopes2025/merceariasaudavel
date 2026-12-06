@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { cfg } from '../../common/config/integrations';
 import { SETUP_GROUPS, SETUP_KEYS, type SetupReport, type SetupStatus, type SetupUpdateInput } from '@mercearia/contracts';
 import { AuditService } from '../../common/audit.service';
 import { NotFoundError } from '../../common/errors/domain-error';
@@ -6,7 +7,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import type { RequestContext } from '../../common/tenancy/request-context';
 
 const q = (n: number, um: string, varios: string) => (n > 0 ? `${n} ${n === 1 ? um : varios}` : null);
-const env = (k: string) => !!process.env[k]?.trim();
+const env = (k: string) => !!cfg(k);
 
 /** Pendências de implantação: a situação de cada item e o que o sistema já enxerga cadastrado. */
 @Injectable()

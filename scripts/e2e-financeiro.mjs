@@ -52,7 +52,8 @@ const product = async (body) => ok(await call('/products', { token: owner, metho
 const p100 = await product({ name: `Fin 100 ${tag}`, price: 100, cost: 40 });
 const p50 = await product({ name: `Fin 50 ${tag}`, price: 50, cost: 20 });
 const vender = (prod, methodId, total) => call('/sales', { token: owner, method: 'POST', body: { storeId, channel: 'marketplace', items: [{ productId: prod.id, quantity: 1 }], payments: [{ methodId, amount: total }] } });
-const recebiveis = async (q = 'status=todos') => ok(await call(`/receivables?${q}&search=Venda`, { token: owner }));
+// Só o que vence (ou foi recebido) de ontem em diante: o banco de teste acumula recebíveis de rodadas anteriores e a lista corta em 1000.
+const recebiveis = async (q = 'status=todos') => ok(await call(`/receivables?${q}&search=Venda&from=${addDays(hoje, -1)}`, { token: owner }));
 let vendaA, vendaB, vendaC;
 
 await check('taxas e prazos: salva e valida', async () => {

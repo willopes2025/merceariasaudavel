@@ -331,3 +331,17 @@ Em **Financeiro e fiscal** (ver: `finance.view`; dar baixa e configurar: `financ
 
 ### O que ainda falta
 Assinatura digital do AFD (precisa de certificado ICP-Brasil) e o AEJ; Mercado Livre, Shopee, Amazon e 99Food.
+
+## Integrações pela tela (Configurações → Integrações)
+
+As chaves de API (Claude, OpenAI, ElevenLabs), WhatsApp (Z-API ou Meta), Mercado Pago, e-mail (SMTP), iFood e o segredo da câmera
+são coladas pela gestão em **Configurações → Integrações**. Ficam no banco (`integration_setting`), com os segredos criptografados
+em AES-256-GCM (chave derivada de `SECRETS_KEY`, ou de `JWT_SECRET` se não houver). A tela nunca mostra a chave inteira de volta:
+só "configurado ••••1234". Quem salva é registrado na auditoria (só o nome do campo, nunca o valor).
+
+- Vale na hora: WhatsApp, Mercado Pago, iFood e e-mail se refazem sozinhos ao salvar, sem reiniciar.
+- O `.env` continua como reserva: campo vazio na tela usa o valor do `.env`.
+- Segredos de entrada (câmera, Z-API, verificação da Meta) têm o botão **Gerar**.
+- As chaves valem para a instalação toda; só a empresa dona do servidor (a mais antiga) edita.
+- Atenção: trocar `SECRETS_KEY`/`JWT_SECRET` torna ilegíveis as chaves gravadas; aí é só colar de novo.
+- Tokens da Focus NFe continuam por loja, em Configurações → Nota fiscal.

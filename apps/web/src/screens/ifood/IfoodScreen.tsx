@@ -23,7 +23,7 @@ export function IfoodScreen() {
           <div className={`rounded-lg p-4 text-sm ${d.provider === 'off' ? 'bg-amber-50 text-amber-800' : d.lastError ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800'}`}>
             {d.provider === 'off' ? (
               <>
-                <b>iFood ainda não conectado.</b> Para ligar: no Portal do Desenvolvedor do iFood, crie um aplicativo do tipo "centralizado" para a sua loja e coloque no arquivo <code>.env</code> do servidor as três chaves: <code>IFOOD_CLIENT_ID</code>, <code>IFOOD_CLIENT_SECRET</code> e <code>IFOOD_MERCHANT_ID</code>. Depois rode a atualização.
+                <b>iFood ainda não conectado.</b> Para ligar: no Portal do Desenvolvedor do iFood, crie um aplicativo do tipo "centralizado" para a sua loja e cole o Client ID, o Client secret e o ID da loja em <Link className="font-medium text-brand underline" to="/configuracoes/integracoes">Configurações → Integrações</Link>.
               </>
             ) : d.lastError ? (
               <><b>Falha ao falar com o iFood:</b> {d.lastError}</>

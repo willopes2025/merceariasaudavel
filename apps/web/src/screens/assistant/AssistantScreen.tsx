@@ -124,7 +124,7 @@ export function AssistantScreen() {
       ) : estado.error ? (
         <ErrorBox error={estado.error} />
       ) : !estado.data?.ligado ? (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">A inteligência artificial não está ligada. Peça para colocarem a chave do Claude (ANTHROPIC_API_KEY) no servidor.</div>
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">A inteligência artificial não está ligada. A gestão cola a chave do Claude em Configurações → Integrações.</div>
       ) : aba === 'conversa' ? (
         <Conversas estado={estado.data} sel={sel} setSel={setSel} />
       ) : aba === 'agentes' ? (

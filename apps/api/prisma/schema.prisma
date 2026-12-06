@@ -29,6 +29,7 @@ model Tenant {
   createdAt DateTime @default(now()) @map("created_at")
 
   stores         Store[]
+  integrationSettings IntegrationSetting[]
   users          AppUser[]
   roles          Role[]
   audit          AuditLog[]
@@ -170,6 +171,20 @@ model UserStore {
 
   @@id([userId, storeId])
   @@map("user_store")
+}
+
+/// Chaves e dados de conexão das integrações (Configurações → Integrações). Segredos ficam criptografados.
+model IntegrationSetting {
+  tenantId  String   @map("tenant_id")
+  key       String
+  value     String
+  secret    Boolean  @default(false)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+  updatedBy String?  @map("updated_by")
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+
+  @@id([tenantId, key])
+  @@map("integration_setting")
 }
 
 /// Quem mudou o quê. Só acrescenta: nem a aplicação apaga ou altera.

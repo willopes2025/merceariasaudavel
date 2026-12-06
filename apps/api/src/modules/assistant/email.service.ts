@@ -1,8 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import nodemailer, { type Transporter } from 'nodemailer';
+import { cfg, onIntegrationsChange } from '../../common/config/integrations';
 
 /**
- * E-mail do sistema (rotinas do Assistente). Servidor SMTP pelo .env:
+ * E-mail do sistema (rotinas do Assistente). Servidor SMTP em Configurações → Integrações (ou .env):
  * SMTP_HOST, SMTP_PORT (587), SMTP_USER, SMTP_PASS, SMTP_FROM.
  * Sem SMTP_HOST, o envio é só simulado (e o Assistente avisa).
  */
@@ -11,18 +12,22 @@ export class EmailService {
   private readonly log = new Logger('E-mail');
   private transporter: Transporter | null = null;
 
+  constructor() {
+    onIntegrationsChange(() => (this.transporter = null));
+  }
+
   get ligado() {
-    return Boolean(process.env.SMTP_HOST?.trim());
+    return Boolean(cfg('SMTP_HOST'));
   }
 
   private transporte(): Transporter {
     if (!this.transporter) {
-      const port = Number(process.env.SMTP_PORT || 587);
+      const port = Number(cfg('SMTP_PORT') || 587);
       this.transporter = nodemailer.createTransport({
-        host: process.env.SMTP_HOST,
+        host: cfg('SMTP_HOST'),
         port,
         secure: port === 465,
-        auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
+        auth: cfg('SMTP_USER') ? { user: cfg('SMTP_USER')!, pass: cfg('SMTP_PASS') } : undefined,
       });
     }
     return this.transporter;
@@ -34,7 +39,7 @@ export class EmailService {
       return { simulado: true };
     }
     await this.transporte().sendMail({
-      from: process.env.SMTP_FROM || process.env.SMTP_USER,
+      from: cfg('SMTP_FROM') || cfg('SMTP_USER'),
       to: para,
       subject: assunto,
       text: texto,

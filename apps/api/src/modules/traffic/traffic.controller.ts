@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
+import { cfg } from '../../common/config/integrations';
 import { All, Body, Controller, ForbiddenException, Get, HttpCode, Param, ParseUUIDPipe, Put, Query, ServiceUnavailableException } from '@nestjs/common';
 import { PERMISSIONS, reportQuery, trafficManualSchema, type ReportQuery, type TrafficManualInput } from '@mercearia/contracts';
 import { Ctx, Public, RequiresPermission } from '../../common/auth/decorators';
@@ -44,7 +45,7 @@ export class TrafficController {
   @All('in/:slug/:secret')
   @HttpCode(200)
   entrada(@Param('slug') slug: string, @Param('secret') secret: string, @Query() q: Record<string, string>, @Body() body: Record<string, unknown> | undefined) {
-    const esperado = process.env.TRAFFIC_SECRET?.trim();
+    const esperado = cfg('TRAFFIC_SECRET');
     if (!esperado) throw new ServiceUnavailableException('Contagem por câmera não configurada (TRAFFIC_SECRET).');
     if (!igual(secret, esperado)) throw new ForbiddenException();
     const b = body && typeof body === 'object' ? body : {};

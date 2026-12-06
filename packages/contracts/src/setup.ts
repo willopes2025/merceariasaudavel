@@ -82,12 +82,12 @@ export const SETUP_GROUPS: Array<{ group: string; hint?: string; items: SetupDef
     group: 'Contas de terceiros',
     hint: 'Cada integração é opcional: sem a conta, a função fica desligada e o resto funciona. As chaves são cadastradas direto no servidor, nunca por mensagem.',
     items: [
-      { key: 'int.mercadopago', title: 'Mercado Pago: conta da empresa e chave de acesso (pagamento pelo app)', path: '/configuracoes/entrega' },
-      { key: 'int.whatsapp', title: 'WhatsApp: número de atendimento e provedor (Z-API ou API oficial da Meta)', path: '/whatsapp' },
-      { key: 'int.ifood', title: 'iFood: chaves do Portal do Desenvolvedor e "código PDV" de cada item do cardápio', path: '/marketplaces' },
-      { key: 'int.email', title: 'E-mail: servidor, usuário e senha da conta de envio' },
+      { key: 'int.mercadopago', title: 'Mercado Pago: conta da empresa e chave de acesso (pagamento pelo app)', path: '/configuracoes/integracoes' },
+      { key: 'int.whatsapp', title: 'WhatsApp: número de atendimento e provedor (Z-API ou API oficial da Meta)', path: '/configuracoes/integracoes' },
+      { key: 'int.ifood', title: 'iFood: chaves do Portal do Desenvolvedor e "código PDV" de cada item do cardápio', path: '/configuracoes/integracoes' },
+      { key: 'int.email', title: 'E-mail: servidor, usuário e senha da conta de envio', path: '/configuracoes/integracoes' },
       { key: 'int.cameras', title: 'Câmeras: marca e modelo das câmeras e do gravador', path: '/cameras' },
-      { key: 'int.assistente', title: 'Assistente: chave de acesso do serviço de inteligência artificial', path: '/assistente' },
+      { key: 'int.assistente', title: 'Assistente: chave de acesso do serviço de inteligência artificial', path: '/configuracoes/integracoes' },
     ],
   },
   {

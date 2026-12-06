@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { cfg } from '../../common/config/integrations';
 import { Cron } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
 import {
@@ -72,7 +73,7 @@ export class PaymentsService {
   }
 
   async saveSettings(ctx: RequestContext, input: OnlineSettingsInput): Promise<OnlineSettings> {
-    if ((input.onlinePix || input.onlineCard || input.onlineTotem) && !this.gateway.provider) throw new DomainError('PAY_PROVIDER_OFF', 'Falta ligar o Mercado Pago no servidor (chave no .env). Veja as instruções na tela.');
+    if ((input.onlinePix || input.onlineCard || input.onlineTotem) && !this.gateway.provider) throw new DomainError('PAY_PROVIDER_OFF', 'Falta ligar o Mercado Pago: cole a chave em Configurações → Integrações.');
     if (input.onlineCard && !this.gateway.publicUrl()) throw new DomainError('PUBLIC_URL_MISSING', 'Cartão precisa do endereço do sistema (PUBLIC_URL no .env) para a cliente voltar ao app depois de pagar.');
     await this.prisma.tenantSetting.upsert({ where: { tenantId: ctx.tenantId }, create: { tenantId: ctx.tenantId, ...input }, update: input });
     await this.audit.record(ctx, 'settings.online', 'tenant', ctx.tenantId, input);
@@ -183,7 +184,7 @@ export class PaymentsService {
           reference: row.id,
           amount: quote.total,
           description: `Pedido ${order.number} · ${store?.name ?? 'Mercearia'}`,
-          payerEmail: customer?.email ?? process.env.MP_PAYER_EMAIL?.trim() ?? 'cliente@merceariasaudavel.com.br',
+          payerEmail: customer?.email ?? cfg('MP_PAYER_EMAIL') ?? 'cliente@merceariasaudavel.com.br',
           payerName: customer?.name ?? order.callName,
           expiresAt,
           notificationUrl,

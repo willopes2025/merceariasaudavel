@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { OnlineSettings } from '@mercearia/contracts';
@@ -71,9 +72,7 @@ export function OnlinePaymentScreen() {
               <li>Copie o <b>Access Token de produção</b> (começa com APP_USR-).</li>
               <li>Em Webhooks, cole o endereço https://mercearia.wideic.com/v1/payments/webhook/mercadopago, marque "Pagamentos" e copie a <b>assinatura secreta</b>.</li>
               <li>
-                No servidor, acrescente no arquivo <code>/opt/mercearia/.env</code>:
-                <pre className="mt-1 overflow-x-auto rounded bg-slate-100 p-2 text-xs text-ink">{'MP_ACCESS_TOKEN=APP_USR-...\nMP_WEBHOOK_SECRET=...'}</pre>
-                e rode <code>./scripts/atualizar.sh</code>.
+                Cole o Access Token e a assinatura secreta em <Link className="font-medium text-brand underline" to="/configuracoes/integracoes">Configurações → Integrações</Link>. Vale na hora.
               </li>
             </ol>
           </details>

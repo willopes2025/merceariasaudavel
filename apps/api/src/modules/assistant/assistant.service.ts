@@ -171,7 +171,7 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
   /** "Rodar agora" (para testar a rotina sem esperar o horário). */
   async rodarAgora(u: AssistantUser, id: string) {
     const r = await this.rotinaMinha(u, id);
-    if (!this.ia.texto) throw new BadRequestException('A inteligência artificial não está ligada (falta ANTHROPIC_API_KEY no servidor).');
+    if (!this.ia.texto) throw new BadRequestException('A inteligência artificial não está ligada: cole a chave do Claude em Configurações → Integrações.');
     void this.executarRotina(r.id).catch((e) => this.log.warn(`Rotina ${r.title}: ${(e as Error).message}`));
     return { ok: true };
   }
@@ -369,7 +369,7 @@ export class AssistantService implements OnModuleInit, OnModuleDestroy {
     texto = texto.trim() || (anexos.length ? 'Veja o anexo.' : texto);
     const blocosAnexos: BlocoFerramenta[] = anexos.map((a) => ({ type: 'anexo', anexoId: a.id, nome: a.name, mime: a.mime }));
     if (s.busy) throw new ConflictException('O assistente ainda está trabalhando no pedido anterior.');
-    if (!this.ia.texto) throw new BadRequestException('A inteligência artificial não está ligada (falta ANTHROPIC_API_KEY no servidor).');
+    if (!this.ia.texto) throw new BadRequestException('A inteligência artificial não está ligada: cole a chave do Claude em Configurações → Integrações.');
     // "Pode mandar" / "cancela" com uma única ação esperando: vale como o botão.
     const pendentes = await this.prisma.assistantAction.findMany({ where: { sessionId: sessaoId, status: 'aguardando' } });
     if (pendentes.length === 1 && !anexos.length && CONFIRMA.test(texto)) {

@@ -86,6 +86,7 @@ const IfoodScreen = screen(() => import('./screens/ifood/IfoodScreen'), (m) => m
 const TrafficScreen = screen(() => import('./screens/traffic/TrafficScreen'), (m) => m.TrafficScreen);
 const SetupScreen = screen(() => import('./screens/setup/SetupScreen'), (m) => m.SetupScreen);
 const ModulesScreen = screen(() => import('./screens/settings/ModulesScreen'), (m) => m.ModulesScreen);
+const IntegrationsScreen = screen(() => import('./screens/settings/IntegrationsScreen'), (m) => m.IntegrationsScreen);
 const HelpScreen = screen(() => import('./screens/help/HelpScreen'), (m) => m.HelpScreen);
 const EmployeesScreen = screen(() => import('./screens/hr/EmployeesScreen'), (m) => m.EmployeesScreen);
 const ClockScreen = screen(() => import('./screens/hr/ClockScreen'), (m) => m.ClockScreen);
@@ -219,6 +220,7 @@ export function App() {
             <Route path="ajuda" element={<HelpScreen />} />
             <Route path="configuracoes/implantacao" element={<SetupScreen />} />
             <Route path="configuracoes/modulos" element={<ModulesScreen />} />
+            <Route path="configuracoes/integracoes" element={<IntegrationsScreen />} />
             <Route path="cameras" element={<TrafficScreen />} />
             <Route path="marketplaces" element={<IfoodScreen />} />
             <Route path="funcionarios" element={<EmployeesScreen />} />

@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { cfg, onIntegrationsChange } from '../../common/config/integrations';
 import { Cron } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
 import { ALL_PERMISSIONS, saleCreateSchema, type IfoodOrderRow, type IfoodStatus, type OrderItem } from '@mercearia/contracts';
@@ -17,7 +18,7 @@ const AVISO: Record<string, IfoodAction> = { preparando: 'startPreparation', pro
 
 /**
  * Integração com o iFood: a cada 30 segundos busca os eventos, traz o pedido novo para a tela de preparo,
- * registra a venda no canal iFood e avisa o iFood do andamento. As chaves ficam só no .env do servidor:
+ * registra a venda no canal iFood e avisa o iFood do andamento. As chaves ficam em Configurações → Integrações (ou no .env do servidor):
  *   IFOOD_CLIENT_ID, IFOOD_CLIENT_SECRET, IFOOD_MERCHANT_ID  (e IFOOD_STORE_ID se houver mais de uma loja)
  * Os produtos são reconhecidos pelo "código PDV" do cardápio do iFood, que tem de ser o código (ou o código de
  * barras) do produto no sistema.
@@ -25,7 +26,7 @@ const AVISO: Record<string, IfoodAction> = { preparando: 'startPreparation', pro
 @Injectable()
 export class IfoodService {
   private readonly logger = new Logger('iFood');
-  readonly api: IfoodApi | null;
+  api: IfoodApi | null = null;
   private rodando = false;
   private lastPollAt: Date | null = null;
   private lastError: string | null = null;
@@ -35,10 +36,21 @@ export class IfoodService {
     private readonly sales: SalesService,
     private readonly audit: AuditService,
   ) {
-    const env = (k: string) => process.env[k]?.trim() || undefined;
+    this.montar();
+    onIntegrationsChange(() => this.montar());
+  }
+
+  private assinatura = '';
+
+  /** Refaz a conexão quando as chaves mudam na tela. */
+  private montar() {
+    const env = cfg;
+    const assinatura = ['IFOOD_PROVIDER', 'IFOOD_CLIENT_ID', 'IFOOD_CLIENT_SECRET', 'IFOOD_MERCHANT_ID'].map((k) => env(k) ?? '').join('|');
+    if (assinatura === this.assinatura) return;
+    this.assinatura = assinatura;
     if (env('IFOOD_PROVIDER') === 'teste') this.api = ifoodTeste();
     else this.api = env('IFOOD_CLIENT_ID') && env('IFOOD_CLIENT_SECRET') && env('IFOOD_MERCHANT_ID') ? ifoodApi(env('IFOOD_CLIENT_ID')!, env('IFOOD_CLIENT_SECRET')!, env('IFOOD_MERCHANT_ID')!) : null;
-    this.logger.log(this.api ? `ligado (${this.api.kind})` : 'desligado (sem chaves no .env)');
+    this.logger.log(this.api ? `ligado (${this.api.kind})` : 'desligado (sem chaves em Configurações → Integrações)');
   }
 
   /** Loja que recebe os pedidos: a do .env ou a primeira ativa. */

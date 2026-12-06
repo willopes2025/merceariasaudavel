@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { cfg } from '../../common/config/integrations';
 import { Prisma } from '@prisma/client';
 import { addDays, todayBR, type TrafficManualInput, type TrafficReport } from '@mercearia/contracts';
 import { AuditService } from '../../common/audit.service';
@@ -102,7 +103,7 @@ export class TrafficService {
     const n = Math.max(1, days.length);
     const hours = horas.map((h, hour) => ({ hour, entries: r2(h.entries / n), sales: r2(h.sales / n), conversion: conv(h.sales, h.entries) })).filter((h) => h.entries > 0 || h.sales > 0);
     const tot = days.reduce((s, x) => ({ entries: s.entries + x.entries, sales: s.sales + x.sales, revenue: r2(s.revenue + x.revenue) }), { entries: 0, sales: 0, revenue: 0 });
-    const segredo = process.env.TRAFFIC_SECRET?.trim();
+    const segredo = cfg('TRAFFIC_SECRET');
     const base = (process.env.PUBLIC_URL ?? '').replace(/\/$/, '');
     return {
       webhookUrl: segredo && tenant?.slug ? `${base}/v1/traffic/in/${tenant.slug}/${segredo}` : null,

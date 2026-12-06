@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { cfg } from '../../common/config/integrations';
 import { currentContext } from '../../common/tenancy/request-context';
 import { PrismaService } from '../../common/prisma/prisma.service';
 
@@ -39,9 +40,9 @@ export class ErroIa extends Error {}
 
 const MODELO_PADRAO = 'claude-sonnet-5-5';
 
-/** Chaves e modelos vêm do .env do servidor (nunca do banco). */
-const env = (k: string) => process.env[k]?.trim() || undefined;
-const ONDE = 'no arquivo .env do servidor (/opt/mercearia/.env) e rode ./scripts/atualizar.sh';
+/** Chaves e modelos: Configurações → Integrações (ou o .env do servidor). */
+const env = cfg;
+const ONDE = 'em Configurações → Integrações';
 
 /**
  * Porta única para a inteligência artificial (portada da Plataforma Aritana).
@@ -79,7 +80,7 @@ export class IaService {
   /** Chamada à API do Claude, com as mensagens de erro já prontas para a tela. */
   private async requisitar(recurso: Recurso, modelo: string, corpo: Record<string, unknown>, usuarioId?: string | null) {
     const chave = this.segredos.v('ANTHROPIC_API_KEY');
-    if (!chave) throw new ErroIa(`A inteligência artificial não está ligada. Coloque ANTHROPIC_API_KEY ${ONDE}.`);
+    if (!chave) throw new ErroIa(`A inteligência artificial não está ligada. Cole a chave do Claude ${ONDE}.`);
     let res: Response;
     try {
       res = await fetch(`${(process.env.IA_CLAUDE_URL ?? 'https://api.anthropic.com').replace(/\/$/, '')}/v1/messages`, {
@@ -94,8 +95,8 @@ export class IaService {
     const j = (await res.json().catch(() => ({}))) as { content?: { type: string; text?: string; id?: string; name?: string; input?: Record<string, unknown> }[]; usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number }; error?: { type?: string; message?: string }; stop_reason?: string };
     if (!res.ok) {
       const tipo = j.error?.type ?? '';
-      if (res.status === 401) throw new ErroIa('A chave do Claude foi recusada. Confira a chave no .env do servidor.');
-      if (res.status === 404 || tipo === 'not_found_error') throw new ErroIa(`O modelo "${modelo}" não existe nesta conta. Apague IA_MODELO do .env para usar o padrão.`);
+      if (res.status === 401) throw new ErroIa('A chave do Claude foi recusada. Confira a chave em Configurações → Integrações.');
+      if (res.status === 404 || tipo === 'not_found_error') throw new ErroIa(`O modelo "${modelo}" não existe nesta conta. Apague o modelo em Configurações → Integrações para usar o padrão.`);
       if (res.status === 429) throw new ErroIa('A IA está no limite de uso agora. Tente de novo em um minuto.');
       if (res.status === 400 && /credit|billing/i.test(j.error?.message ?? '')) throw new ErroIa('A conta do Claude está sem créditos. Coloque créditos em console.anthropic.com.');
       if (res.status >= 500 || tipo === 'overloaded_error') throw new ErroIa('A IA está sobrecarregada agora. Tente de novo em instantes.');
@@ -180,7 +181,7 @@ export class IaService {
   private async erroVoz(res: Response, quem: string, provedor: string) {
     const j = (await res.json().catch(() => ({}))) as { detail?: { status?: string; message?: string } | string; error?: { message?: string } };
     const msg = typeof j.detail === 'object' ? (j.detail?.message ?? j.detail?.status) : (j.detail ?? j.error?.message);
-    if (res.status === 401) return new ErroIa(`A chave da ${quem} foi recusada. Confira no .env do servidor.`);
+    if (res.status === 401) return new ErroIa(`A chave da ${quem} foi recusada. Confira em Configurações → Integrações.`);
     if (res.status === 429 || /quota|credit/i.test(String(msg ?? ''))) return new ErroIa(`A ${quem} está sem créditos ou no limite de uso agora.`);
     if (res.status === 404 || /voice_not_found|voice.*not found/i.test(String(msg ?? ''))) return new ErroIa(`A voz escolhida não está disponível na conta da ${quem}. ${provedor === 'elevenlabs' ? 'Adicione a voz em "My Voices" na ElevenLabs ou escolha outra no Assistente › Configurar.' : 'Escolha outra no Assistente › Configurar.'}`);
     return new ErroIa(`A ${quem} recusou o pedido de voz: ${msg ?? res.status}`);
@@ -257,7 +258,7 @@ export class IaService {
     }
     const j = (await res.json().catch(() => ({}))) as { text?: string; usage?: { input_tokens?: number; output_tokens?: number; seconds?: number }; error?: { message?: string } };
     if (!res.ok) {
-      if (res.status === 401) throw new ErroIa('A chave da OpenAI foi recusada. Confira a chave no .env do servidor.');
+      if (res.status === 401) throw new ErroIa('A chave da OpenAI foi recusada. Confira em Configurações → Integrações.');
       if (res.status === 429) throw new ErroIa(/quota|billing/i.test(j.error?.message ?? '') ? 'A conta da OpenAI está sem créditos.' : 'A OpenAI está no limite de uso agora. Tente de novo em um minuto.');
       if (res.status === 404 || /model/i.test(j.error?.message ?? '')) throw new ErroIa(`O modelo de transcrição "${modelo}" não existe nesta conta. Apague IA_MODELO_TRANSCRICAO do .env para usar o padrão.`);
       throw new ErroIa(`A OpenAI recusou o áudio: ${j.error?.message ?? res.status}`);

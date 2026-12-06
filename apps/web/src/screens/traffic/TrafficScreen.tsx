@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addDays, formatMoney, todayBR, type Store, type TrafficReport } from '@mercearia/contracts';
@@ -67,7 +68,7 @@ export function TrafficScreen() {
                 <p>{d.lastCameraAt ? `Última contagem recebida da câmera: ${formatDateTime(d.lastCameraAt)}.` : 'Nenhuma contagem recebida da câmera ainda.'}</p>
               </>
             ) : (
-              <p>A entrada automática está desligada. Para ligar, coloque uma senha em <code>TRAFFIC_SECRET</code> no arquivo <code>.env</code> do servidor e rode a atualização: o endereço para a câmera aparece aqui.</p>
+              <p>A entrada automática está desligada. Para ligar, gere o segredo da câmera em <Link className="font-medium text-brand underline" to="/configuracoes/integracoes">Configurações → Integrações</Link>: o endereço para a câmera aparece aqui.</p>
             )}
             <p>A conversão compara só as vendas do <b>balcão</b> (pedido do app e do iFood não passa pela porta) e só nas horas em que houve contagem. Enquanto a câmera não estiver ligada, dá para digitar a contagem do dia.</p>
           </div>

@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { cfg, onIntegrationsChange } from '../../common/config/integrations';
 import { metaProvider, testeProvider, webhookProvider, zapiProvider, type SendResult, type WaProvider } from './whatsapp.provider';
 
 export type { SendResult } from './whatsapp.provider';
@@ -12,7 +13,7 @@ export interface SendMeta {
 
 /**
  * Canal de WhatsApp da Mercearia: o ÚNICO ponto do sistema que manda mensagem.
- * O provedor sai do .env do servidor:
+ * O provedor sai de Configurações → Integrações (ou do .env do servidor):
  *   Z-API (número por QR Code):  ZAPI_INSTANCE_ID, ZAPI_TOKEN, ZAPI_CLIENT_TOKEN
  *   API oficial (Meta):          META_WA_TOKEN, META_WA_PHONE_ID, META_WA_APP_SECRET, META_WA_VERIFY_TOKEN
  *   Webhook genérico:            WHATSAPP_WEBHOOK_URL (POST {"phone","message"})
@@ -22,11 +23,21 @@ export interface SendMeta {
 @Injectable()
 export class WhatsappSender {
   private readonly logger = new Logger('WhatsApp');
-  readonly provider: WaProvider | null;
+  provider: WaProvider | null = null;
+  private assinatura = '';
   /** Gancho do atendimento: anota a mensagem enviada na conversa. */
   onSent?: (phone: string, text: string, result: SendResult, meta: SendMeta) => Promise<void>;
 
   constructor() {
+    this.montar();
+    onIntegrationsChange(() => this.montar());
+  }
+
+  /** Refaz o canal quando as chaves mudam na tela. */
+  private montar() {
+    const assinatura = CHAVES_WA.map((k) => cfg(k) ?? '').join('|');
+    if (assinatura === this.assinatura) return;
+    this.assinatura = assinatura;
     this.provider = escolher(this.logger);
     this.logger.log(this.provider ? `envio ligado (${this.provider.kind})` : 'envio desligado');
   }
@@ -45,8 +56,10 @@ export class WhatsappSender {
   }
 }
 
+const CHAVES_WA = ['WHATSAPP_PROVIDER', 'ZAPI_INSTANCE_ID', 'ZAPI_TOKEN', 'ZAPI_CLIENT_TOKEN', 'META_WA_TOKEN', 'META_WA_PHONE_ID', 'WHATSAPP_WEBHOOK_URL'];
+
 function escolher(log: Logger): WaProvider | null {
-  const env = (k: string) => process.env[k]?.trim() || undefined;
+  const env = cfg;
   if (process.env.WIDEZAP_WEBHOOK_URL) log.warn('WIDEZAP_WEBHOOK_URL não é mais usada. Pode apagar essa linha do .env.');
   const opcoes: Record<string, () => WaProvider | null> = {
     teste: () => testeProvider(),
@@ -61,7 +74,7 @@ function escolher(log: Logger): WaProvider | null {
   const pedido = env('WHATSAPP_PROVIDER')?.toLowerCase();
   if (pedido) {
     const p = opcoes[pedido]?.() ?? null;
-    if (!p) log.error(`WHATSAPP_PROVIDER=${pedido}, mas faltam as chaves desse provedor no .env. O WhatsApp fica DESLIGADO.`);
+    if (!p) log.error(`WHATSAPP_PROVIDER=${pedido}, mas faltam as chaves desse provedor (Configurações → Integrações). O WhatsApp fica DESLIGADO.`);
     return p;
   }
   return opcoes.zapi!() ?? opcoes.meta!() ?? opcoes.webhook!();

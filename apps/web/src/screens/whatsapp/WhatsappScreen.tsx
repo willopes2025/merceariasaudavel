@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatMoney, formatPhone, normalizeText, type CustomerOption, type ShopCatalog, type ShopProduct } from '@mercearia/contracts';
@@ -356,11 +357,10 @@ function Configurar({ status }: { status: Status }) {
             </div>
           </Field>
         )}
-        {status.faltaSegredo && <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-800">Falta WHATSAPP_INBOUND_SECRET no .env do servidor: sem ele as mensagens das clientes não entram.</div>}
+        {status.faltaSegredo && <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-800">Falta gerar o segredo de entrada em <Link className="font-medium text-brand underline" to="/configuracoes/integracoes">Configurações → Integrações</Link>: sem ele as mensagens das clientes não entram.</div>}
         <div className="space-y-2 text-ink-soft">
-          <p><b className="text-ink">Para conectar</b>, a gestão coloca no arquivo .env do servidor (nunca pela tela) e roda a atualização:</p>
-          <p><b className="text-ink">Z-API:</b> ZAPI_INSTANCE_ID, ZAPI_TOKEN, ZAPI_CLIENT_TOKEN e WHATSAPP_INBOUND_SECRET (uma senha longa qualquer, que entra na URL de entrada).</p>
-          <p><b className="text-ink">API oficial (Meta):</b> META_WA_TOKEN, META_WA_PHONE_ID, META_WA_APP_SECRET e META_WA_VERIFY_TOKEN. Na API oficial, fora das 24 h só vão modelos aprovados.</p>
+          <p><b className="text-ink">Para conectar</b>, a gestão escolhe o provedor (Z-API ou API oficial da Meta) e cola as chaves em <Link className="font-medium text-brand underline" to="/configuracoes/integracoes">Configurações → Integrações</Link>. Vale na hora, sem reiniciar.</p>
+          <p>Na API oficial, fora das 24 h só vão modelos aprovados.</p>
         </div>
       </div>
     </div>

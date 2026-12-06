@@ -1,4 +1,5 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req, Res, ServiceUnavailableException } from '@nestjs/common';
+import { cfg as integ } from '../../common/config/integrations';
 import { timingSafeEqual } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
@@ -37,9 +38,9 @@ export class WhatsappController {
     if (gestao && canal.provedor) {
       const base = `${(process.env.PUBLIC_URL ?? '').replace(/\/$/, '')}/v1/whatsapp`;
       const slug = await this.wa.slug(ctx.tenantId).catch(() => 'sua-loja');
-      entrada = canal.provedor === 'meta' ? `${base}/meta/${slug}` : process.env.WHATSAPP_INBOUND_SECRET ? `${base}/in/${slug}/${process.env.WHATSAPP_INBOUND_SECRET}` : null;
+      entrada = canal.provedor === 'meta' ? `${base}/meta/${slug}` : integ('WHATSAPP_INBOUND_SECRET') ? `${base}/in/${slug}/${integ('WHATSAPP_INBOUND_SECRET')}` : null;
     }
-    return { ...canal, slug: await this.wa.slug(ctx.tenantId).catch(() => null), ia: { ligado: cfg.ligado, nome: cfg.nome }, entrada, faltaSegredo: canal.provedor !== null && canal.provedor !== 'meta' && !process.env.WHATSAPP_INBOUND_SECRET };
+    return { ...canal, slug: await this.wa.slug(ctx.tenantId).catch(() => null), ia: { ligado: cfg.ligado, nome: cfg.nome }, entrada, faltaSegredo: canal.provedor !== null && canal.provedor !== 'meta' && !integ('WHATSAPP_INBOUND_SECRET') };
   }
 
   @Get('config')
@@ -116,7 +117,7 @@ export class WhatsappWebhookController {
   @Post('whatsapp/in/:slug/:secret')
   @HttpCode(200)
   async entrada(@Param('slug') slug: string, @Param('secret') secret: string, @Body() body: unknown) {
-    const esperado = process.env.WHATSAPP_INBOUND_SECRET?.trim();
+    const esperado = integ('WHATSAPP_INBOUND_SECRET');
     if (!esperado) throw new ServiceUnavailableException('Entrada de WhatsApp não configurada (WHATSAPP_INBOUND_SECRET).');
     if (!igual(secret, esperado)) throw new ForbiddenException();
     const p = this.sender.provider;
@@ -127,7 +128,7 @@ export class WhatsappWebhookController {
   /** API oficial: verificação do webhook pela Meta. */
   @Get('whatsapp/meta/:slug')
   verificar(@Query('hub.mode') mode: string, @Query('hub.verify_token') token: string, @Query('hub.challenge') challenge: string, @Res() res: Response) {
-    const esperado = process.env.META_WA_VERIFY_TOKEN?.trim();
+    const esperado = integ('META_WA_VERIFY_TOKEN');
     if (mode !== 'subscribe' || !esperado || !token || !igual(token, esperado)) throw new ForbiddenException();
     res.type('text/plain').send(String(challenge ?? ''));
   }
@@ -136,7 +137,7 @@ export class WhatsappWebhookController {
   @HttpCode(200)
   async meta(@Param('slug') slug: string, @Req() req: Request & { rawBody?: Buffer }, @Headers('x-hub-signature-256') assinatura: string | undefined, @Body() body: unknown) {
     const p = this.sender.provider;
-    const segredo = process.env.META_WA_APP_SECRET?.trim();
+    const segredo = integ('META_WA_APP_SECRET');
     if (!p || p.kind !== 'meta' || !segredo) throw new ServiceUnavailableException('API oficial do WhatsApp não configurada.');
     if (!metaSignatureOk(segredo, req.rawBody, assinatura)) throw new ForbiddenException();
     return this.wa.receber(slug, p.parse(body));

@@ -883,7 +883,7 @@ export class FerramentasAssistente {
         if (anexos.reduce((t, a) => t + a.conteudo.length, 0) > 20_000_000) throw new BadRequestException('Os anexos passam de 20 MB: o e-mail seria recusado.');
         const r = await this.email.enviar(e.para.join(', '), e.assunto, e.texto, anexos);
         await this.audit.record(ctx.usuario.ctx, ctx.rotina ? 'assistant.email_routine' : 'assistant.email', 'email', null, { para: e.para, assunto: e.assunto, anexos: anexos.map((a) => a.nome), rotinaId: ctx.rotina?.id ?? null });
-        return { enviado: true, para: e.para, anexos: anexos.map((a) => a.nome), ...(r.simulado ? { aviso: 'O servidor de e-mail (SMTP) não está configurado: o envio foi só simulado. Configure SMTP_HOST, SMTP_USER, SMTP_PASS e SMTP_FROM no .env do servidor.' } : {}) };
+        return { enviado: true, para: e.para, anexos: anexos.map((a) => a.nome), ...(r.simulado ? { aviso: 'O servidor de e-mail (SMTP) não está configurado: o envio foi só simulado. Configure o e-mail em Configurações → Integrações.' } : {}) };
       },
     };
   }

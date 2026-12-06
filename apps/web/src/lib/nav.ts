@@ -109,6 +109,7 @@ export const NAV: NavGroup[] = [
       { label: 'Loja', path: '/configuracoes/lojas', phase: 0, permission: 'settings.manage' },
       { label: 'Usuários', path: '/configuracoes/usuarios', phase: 0, permission: 'user.manage' },
       { label: 'Módulos da loja', path: '/configuracoes/modulos', phase: 0, permission: 'settings.manage' },
+      { label: 'Integrações', path: '/configuracoes/integracoes', phase: 0, permission: 'settings.manage' },
       { label: 'Clube e cashback', path: '/configuracoes/clube', phase: 0, permission: 'settings.manage', module: 'clube' },
       { label: 'Categorias', path: '/configuracoes/categorias', phase: 0, permission: 'product.manage' },
       { label: 'Telas de TV', path: '/configuracoes/tv', phase: 0, permission: 'goal.manage' },

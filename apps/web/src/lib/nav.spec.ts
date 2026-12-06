@@ -3,7 +3,7 @@ import { NAV, activePath, visibleNav } from './nav';
 
 describe('menu da Mercearia', () => {
   it('tem as áreas da proposta', () => {
-    expect(NAV.map((g) => g.label)).toEqual(['Gestão', 'Vender', 'Operar', 'Crescer', 'Financeiro e fiscal', 'Configurações']);
+    expect(NAV.map((g) => g.label)).toEqual(['Gestão', 'Vender', 'Operar', 'Crescer', 'Financeiro e fiscal', 'Equipe', 'Configurações']);
   });
 
   it('a equipe do preparo vê estoque e contagem, mas não o caixa nem configurações', () => {
