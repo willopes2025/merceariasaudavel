@@ -1,0 +1,338 @@
+{
+  "atualizadoEm": "2026-12-06T19:55:00-03:00",
+  "sistema": "mercearia.wideic.com",
+  "entregas": [
+    {
+      "data": "2026-12-06",
+      "titulo": "Funil, agente de IA, financeiro e cadastros",
+      "itens": [
+        {
+          "area": "Sistema",
+          "texto": "Configurações › Integrações: as chaves dos serviços (WhatsApp, IA, Mercado Pago, iFood, nota fiscal) são coladas pela tela, guardadas com criptografia."
+        },
+        {
+          "area": "Sistema",
+          "texto": "Senha provisória: o sistema gera a senha de cada pessoa e ela troca no primeiro acesso."
+        },
+        {
+          "area": "Sistema",
+          "texto": "Tela Configurações › Implantação ligada ao painel da Wide: o que a loja confirma aparece na hora para a Wide."
+        },
+        {
+          "area": "WhatsApp e CRM",
+          "texto": "WhatsApp da loja conectado pelo QR Code (ou código no celular), sem depender de outro aplicativo."
+        },
+        {
+          "area": "WhatsApp e CRM",
+          "texto": "Funil (WhatsApp, IA e CRM) numa tela só: funis que andam sozinhos (atendimento, clientes, parceiros), conversas, card do lead com histórico, notas, tarefas e compras, gatilhos, disparos e envios em lote."
+        },
+        {
+          "area": "WhatsApp e CRM",
+          "texto": "Agente de IA completo: especialistas por assunto, base de conhecimento, lições da equipe, memória de cada cliente, horário da equipe, modo reserva (a equipe responde primeiro e a IA entra depois de X minutos), move o lead no funil, deixa tarefa com resumo e tem tela para testar antes de ligar."
+        },
+        {
+          "area": "WhatsApp e CRM",
+          "texto": "Apagar uma conversa e ignorar números pessoais."
+        },
+        {
+          "area": "Financeiro e fiscal",
+          "texto": "Contas a pagar e a receber com previsão e valor real: lança como previsão e depois confirma o valor. Parcelar ou repetir, e excluir uma parcela, as próximas ou todas."
+        },
+        {
+          "area": "Financeiro e fiscal",
+          "texto": "DRE do ano mês a mês: uma coluna por mês e o total do ano, para comparar os meses."
+        },
+        {
+          "area": "Financeiro e fiscal",
+          "texto": "Lançadas as contas a pagar da planilha SISTEMA (dez/2026 a fev/2027) e as despesas fixas de 12 meses; salários e energia como previsão."
+        },
+        {
+          "area": "Financeiro e fiscal",
+          "texto": "Taxas do PagBank cadastradas por bandeira: Pix, débito e crédito Visa/Master, Elo, Diners e outras, com o parcelado."
+        },
+        {
+          "area": "Produtos e estoque",
+          "texto": "3.715 produtos importados da planilha, com código, código de barras, preço, unidade, NCM, categoria e estoque."
+        },
+        {
+          "area": "Clientes e clube",
+          "texto": "28 parceiros cadastrados e novos tipos além de nutricionista: médico, nutrólogo, personal, fisioterapeuta, esteticista, psicólogo, academia, influenciador e cliente indicador."
+        },
+        {
+          "area": "Sistema",
+          "texto": "Tela Suporte da Wide: abrir chamado com print, acompanhar e conversar com a Wide sem sair do sistema."
+        },
+        {
+          "area": "Sistema",
+          "texto": "Correção: a tela do WhatsApp ficava em branco depois de uma atualização."
+        }
+      ]
+    },
+    {
+      "data": "2026-12-03",
+      "titulo": "Adaptações para a loja",
+      "itens": [
+        {
+          "area": "Caixa e vendas",
+          "texto": "Maquininhas com taxa por número de parcelas e mais de uma maquininha."
+        },
+        {
+          "area": "Equipe e ponto",
+          "texto": "Comissão por faixa de meta, período de experiência, escala em rodízio e feriado anual."
+        },
+        {
+          "area": "Sistema",
+          "texto": "Módulos que a loja liga e desliga, inscrição estadual da loja e câmera no caixa."
+        }
+      ]
+    },
+    {
+      "data": "2026-11-23",
+      "titulo": "Implantação dentro do sistema",
+      "itens": [
+        {
+          "area": "Sistema",
+          "texto": "Tela Configurações › Implantação com tudo o que falta configurar, item por item, com quem está e a situação."
+        }
+      ]
+    },
+    {
+      "data": "2026-11-22",
+      "titulo": "Financeiro completo, ponto, assistente com IA e iFood",
+      "itens": [
+        {
+          "area": "Gestão e IA",
+          "texto": "Assistente da equipe por texto e voz: responde sobre vendas, estoque, clientes e financeiro e faz ações (campanha, preço, pedido de compra, conta a pagar) pedindo confirmação."
+        },
+        {
+          "area": "WhatsApp e CRM",
+          "texto": "Atendimento no WhatsApp com agente de IA: tira dúvidas com o catálogo, monta o carrinho em um link da loja online e chama a equipe quando precisa."
+        },
+        {
+          "area": "Financeiro e fiscal",
+          "texto": "Contas a receber geradas das vendas com a taxa e o prazo de cada forma de pagamento, conciliação com o extrato (OFX), orçamento e fluxo de caixa."
+        },
+        {
+          "area": "Financeiro e fiscal",
+          "texto": "Plano de contas, contas bancárias com extrato e DRE nas duas visões (competência e caixa), com % de cada conta e os lançamentos por trás."
+        },
+        {
+          "area": "Equipe e ponto",
+          "texto": "Funcionários, escalas e ponto (login ou PIN), espelho de ponto, ajustes, fechamento com ciência e arquivo AFD (Portaria 671). Comissões das vendedoras."
+        },
+        {
+          "area": "Pedidos e entrega",
+          "texto": "iFood: os pedidos entram na tela de preparo e viram venda no canal iFood."
+        },
+        {
+          "area": "Gestão e IA",
+          "texto": "Câmeras: contagem de quem entra na loja e conversão do balcão."
+        },
+        {
+          "area": "Sistema",
+          "texto": "Central de avisos, manual dentro do sistema, importação por planilha, auditoria e disparos de WhatsApp."
+        }
+      ]
+    },
+    {
+      "data": "2026-11-21",
+      "titulo": "Pedidos, entrega, campanhas, estoque inteligente e loja online",
+      "itens": [
+        {
+          "area": "Pedidos e entrega",
+          "texto": "Montagem do shake (sabor e adicionais com preço) no caixa, no app e no totem. Pedidos entram na tela de preparo, com fila, \"pronto\" e TV de retirada."
+        },
+        {
+          "area": "Pedidos e entrega",
+          "texto": "Entrega pelo app: bairros com taxa, pedido mínimo, frete grátis acima de um valor e prazo; tela de entregas e página do entregador com rota e valor a cobrar."
+        },
+        {
+          "area": "Pedidos e entrega",
+          "texto": "Pagamento online pelo app (Pix e cartão, Mercado Pago): o pedido pago vira venda sozinho e entra na fila."
+        },
+        {
+          "area": "Marketing e campanhas",
+          "texto": "Campanhas: cupom de desconto, cashback em dobro e ofertas, aplicadas sozinhas no caixa, no app e no totem, com o resultado de cada campanha."
+        },
+        {
+          "area": "Clientes e clube",
+          "texto": "Recompra e relacionamento: quem está na hora de repor, clientes sumidas e aniversariantes, com mensagem pronta para o WhatsApp."
+        },
+        {
+          "area": "Produtos e estoque",
+          "texto": "Inteligência de estoque: curva ABC, giro, cobertura, falta, parado e risco de vencer, com compra sugerida e pedido de compra enviado pelo WhatsApp ao fornecedor."
+        },
+        {
+          "area": "Clientes e clube",
+          "texto": "Parceiros (nutricionistas, personais): código com desconto para a cliente e comissão para o parceiro, portal do parceiro e kits no app."
+        },
+        {
+          "area": "App e loja online",
+          "texto": "Loja online com página de cada produto, pronta para o Google, e relatório de onde vieram as vendas (Instagram, Google, anúncios)."
+        },
+        {
+          "area": "Sistema",
+          "texto": "Identidade visual da Mercearia em todo o sistema: logo, cores terracota, laranja e creme, ícones do app e abertura animada no login."
+        }
+      ]
+    },
+    {
+      "data": "2026-11-20",
+      "titulo": "Versão 1 no ar: caixa, produtos, clube e app",
+      "itens": [
+        {
+          "area": "Caixa e vendas",
+          "texto": "Caixa (PDV) completo: venda por código de barras ou busca, desconto, várias formas de pagamento no mesmo cupom, abertura e fechamento de caixa com sangria e suprimento."
+        },
+        {
+          "area": "Produtos e estoque",
+          "texto": "Cadastro de produtos com código, código de barras, preço normal e preço de membro, controle de lote e validade, e estoque por loja."
+        },
+        {
+          "area": "Produtos e estoque",
+          "texto": "Insumos e ficha técnica dos shakes e sorvetes: cada venda baixa os ingredientes, e a contagem de insumos mostra as perdas."
+        },
+        {
+          "area": "Clientes e clube",
+          "texto": "Clube de membros grátis: preço de membro e cashback em toda compra, com cartão por código ou QR."
+        },
+        {
+          "area": "Gestão e IA",
+          "texto": "Metas da loja e de cada vendedora, painel do dia e telas de TV com metas e ofertas."
+        },
+        {
+          "area": "App e loja online",
+          "texto": "App da cliente (instala pelo navegador): cadastro com celular e PIN, cartão de membro, cashback, histórico, ofertas e cardápio. Cardápio por QR Code e modo totem."
+        }
+      ]
+    }
+  ],
+  "pendencias": [
+    {
+      "titulo": "Regime tributário e alíquota de imposto",
+      "texto": "A empresa está fora do Simples e foi marcada como Regime Normal na Focus NFe. O contador precisa confirmar o regime e a alíquota média sobre a venda.",
+      "quem": "Contabilidade",
+      "situacao": "aguardando"
+    },
+    {
+      "titulo": "Certificado digital A1 na Focus NFe",
+      "texto": "O arquivo chegou. Falta anexar o certificado na Focus com a senha (e trocar a senha, que foi enviada por WhatsApp).",
+      "quem": "Mercearia",
+      "situacao": "aguardando"
+    },
+    {
+      "titulo": "CSC da NFC-e",
+      "texto": "O contador gera o ID e o código CSC no site da Sefaz-RN. Sem isso a NFC-e não sai.",
+      "quem": "Contabilidade",
+      "situacao": "aguardando"
+    },
+    {
+      "titulo": "Série e numeração da NFC-e",
+      "texto": "Configurada série 1, nota nº 1. Confirmar se a loja já emitia nota por outro sistema, para continuar a numeração.",
+      "quem": "Mercearia",
+      "situacao": "aguardando"
+    },
+    {
+      "titulo": "Custo dos produtos",
+      "texto": "A planilha de produtos não trazia custo: todos estão com custo zero e a margem do DRE fica errada. Mandar o custo de cada produto (ou ele entra a cada nota de compra).",
+      "quem": "Mercearia",
+      "situacao": "aguardando"
+    },
+    {
+      "titulo": "Estoque: qual coluna vale",
+      "texto": "Foi usada a coluna \"quantidade\". A coluna \"qtd_deposito2\" é diferente em vários produtos. Confirmar qual é a certa.",
+      "quem": "Mercearia",
+      "situacao": "aguardando"
+    },
+    {
+      "titulo": "Fotos dos produtos",
+      "texto": "Para o app e a loja online.",
+      "quem": "Mercearia",
+      "situacao": "aguardando"
+    },
+    {
+      "titulo": "Clientes no sistema",
+      "texto": "As listas de clientes (Notion da Daliane e da Karol) ainda precisam ser importadas.",
+      "quem": "Wide",
+      "situacao": "aguardando"
+    },
+    {
+      "titulo": "Desconto e comissão dos parceiros",
+      "texto": "Os 28 parceiros estão cadastrados com desconto e comissão zerados. Definir os percentuais (e trocar o tipo de quem não é nutricionista).",
+      "quem": "Mercearia",
+      "situacao": "aguardando"
+    },
+    {
+      "titulo": "Vencimento das despesas fixas",
+      "texto": "Aluguel, internet, contabilidade e as outras foram lançadas com vencimento no dia 10. Informar o dia certo de cada uma.",
+      "quem": "Mercearia",
+      "situacao": "aguardando"
+    },
+    {
+      "titulo": "Saldo inicial dos bancos e extrato OFX",
+      "texto": "Banco do Brasil e Sicoob estão cadastrados. Faltam os saldos na data de início e o extrato em OFX para a primeira conciliação.",
+      "quem": "Mercearia",
+      "situacao": "aguardando"
+    },
+    {
+      "titulo": "Acréscimo de 1,59% ao mês no parcelado",
+      "texto": "Dizer se a loja paga esse acréscimo ou repassa para a cliente, para somar ou não às taxas do parcelado.",
+      "quem": "Mercearia",
+      "situacao": "aguardando"
+    },
+    {
+      "titulo": "Escala 5x2 e metas de comissão",
+      "texto": "Escala final de cada pessoa e a meta em R$ de cada faixa de comissão.",
+      "quem": "Mercearia",
+      "situacao": "aguardando"
+    },
+    {
+      "titulo": "Entrega e loja online",
+      "texto": "Bairros atendidos e taxas, pedido mínimo, horário da entrega, textos da loja (apresentação e troca) e o endereço (domínio) da loja online.",
+      "quem": "Mercearia",
+      "situacao": "aguardando"
+    },
+    {
+      "titulo": "WhatsApp da loja conectado",
+      "texto": "Ler o QR Code em Funil › Configurar com o celular da loja e, depois de testar, ligar o agente de IA.",
+      "quem": "Mercearia",
+      "situacao": "aguardando"
+    },
+    {
+      "titulo": "Chave da inteligência artificial",
+      "texto": "Colar a chave do Claude em Configurações › Integrações. Sem ela, o assistente e o agente de IA não funcionam.",
+      "quem": "Wide",
+      "situacao": "em andamento"
+    },
+    {
+      "titulo": "Mercado Pago, iFood e e-mail",
+      "texto": "Conta e chave do Mercado Pago (pagamento no app), chaves do iFood e código PDV de cada item, e a conta de e-mail de envio.",
+      "quem": "Mercearia",
+      "situacao": "aguardando"
+    },
+    {
+      "titulo": "Computador do caixa e impressoras",
+      "texto": "Atualizar o Windows 11 (atualizações paradas desde 2023), deixar a Bematech MP-4200 como padrão e ligar a impressão direta no Chrome.",
+      "quem": "Mercearia",
+      "situacao": "aguardando"
+    },
+    {
+      "titulo": "Aparelhos da tela de preparo, totem e ponto",
+      "texto": "Definir quais aparelhos vão ficar na cozinha, no totem e para bater o ponto.",
+      "quem": "Mercearia",
+      "situacao": "aguardando"
+    },
+    {
+      "titulo": "Suporte da Wide ligado ao Hub",
+      "texto": "A tela de Suporte está pronta; falta atualizar o painel da Wide para receber os chamados.",
+      "quem": "Wide",
+      "situacao": "em andamento"
+    },
+    {
+      "titulo": "Resposta em áudio do agente de IA",
+      "texto": "Ouvir áudio da cliente e responder por áudio, como na Aritana.",
+      "quem": "Wide",
+      "situacao": "aguardando"
+    }
+  ]
+}
