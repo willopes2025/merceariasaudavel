@@ -6,6 +6,7 @@ interface Access {
   active: boolean;
   permissions: string[];
   storeIds: string[];
+  mustChangePassword: boolean;
 }
 
 /**
@@ -37,13 +38,14 @@ export class AccessService extends PermissionResolver {
   async load(userId: string, tenantId: string): Promise<Access> {
     const user = await this.prisma.appUser.findFirst({
       where: { id: userId, tenantId },
-      select: { status: true, role: { select: { permissions: true } }, stores: { select: { storeId: true } } },
+      select: { status: true, mustChangePassword: true, role: { select: { permissions: true } }, stores: { select: { storeId: true } } },
     });
-    if (!user) return { active: false, permissions: [], storeIds: [] };
+    if (!user) return { active: false, permissions: [], storeIds: [], mustChangePassword: false };
     return {
       active: user.status === 'active',
       permissions: user.role?.permissions ?? [],
       storeIds: user.stores.map((s) => s.storeId),
+      mustChangePassword: user.mustChangePassword,
     };
   }
 

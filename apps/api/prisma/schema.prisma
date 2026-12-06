@@ -128,6 +128,9 @@ model AppUser {
   name         String
   email        String
   passwordHash String    @map("password_hash")
+  /// Senha provisória (gerada pelo sistema): precisa trocar no próximo acesso.
+  mustChangePassword Boolean @default(false) @map("must_change_password")
+  passwordChangedAt  DateTime? @map("password_changed_at")
   whatsapp     String?
   status       String    @default("active")
   roleId       String?   @map("role_id")

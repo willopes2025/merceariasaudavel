@@ -7,6 +7,7 @@ import { DomainError, NotFoundError } from '../../common/errors/domain-error';
 import { LoginThrottle } from '../../common/auth/login-throttle';
 import type { TokenPayload } from '../../common/auth/token-payload';
 import type { RequestContext } from '../../common/tenancy/request-context';
+import { AuditService } from '../../common/audit.service';
 import { AccessService } from './access.service';
 
 @Injectable()
@@ -17,6 +18,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly access: AccessService,
+    private readonly audit: AuditService,
   ) {}
 
   async login(email: string, password: string): Promise<LoginResult> {
@@ -76,6 +78,22 @@ export class AuthService {
       tenantName: user.tenant.name,
       permissions: access.permissions,
       storeIds: access.storeIds,
+      mustChangePassword: user.mustChangePassword,
     };
+  }
+
+  async changePassword(ctx: RequestContext, input: { currentPassword: string; newPassword: string }): Promise<SessionUser> {
+    const user = await this.prisma.appUser.findFirst({ where: { id: ctx.userId, tenantId: ctx.tenantId } });
+    if (!user) throw new NotFoundError('usuário', ctx.userId);
+    if (!(await argon2.verify(user.passwordHash, input.currentPassword))) {
+      throw new DomainError('WRONG_PASSWORD', 'A senha atual não confere.', undefined, 400);
+    }
+    await this.prisma.appUser.update({
+      where: { id: user.id },
+      data: { passwordHash: await argon2.hash(input.newPassword), mustChangePassword: false, passwordChangedAt: new Date() },
+    });
+    this.access.forget(user.id, user.tenantId);
+    await this.audit.record(ctx, 'user.password', 'app_user', user.id, { primeiroAcesso: user.mustChangePassword });
+    return this.sessionUser(user.id, user.tenantId);
   }
 }

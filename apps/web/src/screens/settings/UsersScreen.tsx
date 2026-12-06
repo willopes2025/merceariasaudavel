@@ -10,6 +10,7 @@ export function UsersScreen() {
   const roles = useQuery({ queryKey: ['roles'], queryFn: () => api<RoleRow[]>('/roles') });
   const stores = useQuery({ queryKey: ['stores'], queryFn: () => api<Store[]>('/stores') });
   const [editing, setEditing] = useState<UserRow | 'new' | null>(null);
+  const [senha, setSenha] = useState<UserRow | null>(null);
   const storeName = (id: string) => stores.data?.find((s) => s.id === id)?.name ?? '';
 
   return (
@@ -47,6 +48,7 @@ export function UsersScreen() {
                   <td className="text-ink-soft">{u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString('pt-BR') : 'Nunca'}</td>
                   <td>
                     <Status active={u.active} />
+                    {u.active && u.mustChangePassword && <p className="mt-1 text-xs text-amber-700">aguardando 1º acesso</p>}
                   </td>
                 </tr>
               ))}
@@ -60,12 +62,14 @@ export function UsersScreen() {
           roles={roles.data ?? []}
           stores={stores.data ?? []}
           onClose={() => setEditing(null)}
-          onSaved={() => {
+          onSaved={(u) => {
             void client.invalidateQueries({ queryKey: ['users'] });
             setEditing(null);
+            if (u.tempPassword) setSenha(u);
           }}
         />
       )}
+      {senha && <TempPassword user={senha} onClose={() => setSenha(null)} />}
     </div>
   );
 }
@@ -81,7 +85,7 @@ function UserForm({
   roles: RoleRow[];
   stores: Store[];
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (u: UserRow) => void;
 }) {
   const isSelf = user?.id === session.user()?.id;
   const [form, setForm] = useState({
@@ -94,6 +98,7 @@ function UserForm({
     active: user?.active ?? true,
   });
   const [error, setError] = useState<unknown>(null);
+  const [reset, setReset] = useState(false);
   const save = useMutation({
     mutationFn: (body: unknown) => api<UserRow>(user ? `/users/${user.id}` : '/users', { method: user ? 'PUT' : 'POST', json: body }),
     onSuccess: onSaved,
@@ -103,7 +108,7 @@ function UserForm({
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const payload = { ...form, whatsapp: form.whatsapp || null, password: form.password || undefined };
+    const payload = { ...form, whatsapp: form.whatsapp || null, password: form.password || undefined, ...(user && reset && !form.password ? { resetPassword: true } : {}) };
     const parsed = user ? userUpdateSchema.safeParse(payload) : userCreateSchema.safeParse(payload);
     if (!parsed.success) return setError(new Error(parsed.error.issues[0]?.message));
     setError(null);
@@ -125,9 +130,23 @@ function UserForm({
         <Field label="WhatsApp">
           <input className="input" value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} />
         </Field>
-        <Field label={user ? 'Nova senha' : 'Senha'} hint={user ? 'Deixe em branco para manter a atual.' : 'Mínimo de 8 caracteres.'}>
-          <input className="input" type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-        </Field>
+        {user ? (
+          isSelf ? (
+            <p className="text-sm text-ink-soft">Para trocar a sua senha, clique no seu nome, no alto da tela.</p>
+          ) : (
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-0.5" checked={reset} onChange={(e) => setReset(e.target.checked)} />
+              <span>
+                <span className="font-medium text-ink">Gerar nova senha provisória</span>
+                <span className="block text-xs text-ink-soft">Para quem esqueceu a senha. O sistema mostra a senha nova uma vez, e a pessoa cria a dela no próximo acesso.</span>
+              </span>
+            </label>
+          )
+        ) : (
+          <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-ink-soft">
+            A senha é gerada pelo sistema e aparece depois de salvar, para você enviar à pessoa. No primeiro acesso ela cria a senha dela.
+          </p>
+        )}
         <Field label="Papel" hint={role?.description ?? undefined}>
           <select className="input" value={form.roleCode} disabled={isSelf} onChange={(e) => setForm({ ...form, roleCode: e.target.value })}>
             {roles.map((r) => (
@@ -160,6 +179,29 @@ function UserForm({
           {save.isPending ? 'Salvando…' : 'Salvar'}
         </button>
       </form>
+    </Drawer>
+  );
+}
+
+/** Senha provisória gerada pelo sistema: aparece uma vez, para copiar ou mandar pelo WhatsApp. */
+function TempPassword({ user, onClose }: { user: UserRow; onClose: () => void }) {
+  const [copiado, setCopiado] = useState(false);
+  const endereco = window.location.origin;
+  const texto = `Olá, ${user.name.split(' ')[0]}! Seu acesso ao sistema da ${session.user()?.tenantName ?? 'loja'}:\n${endereco}\nE-mail: ${user.email}\nSenha provisória: ${user.tempPassword}\nNo primeiro acesso, o sistema pede para você criar a sua senha.`;
+  const fone = (user.whatsapp ?? '').replace(/\D/g, '');
+  const wa = fone ? `https://wa.me/${fone.length <= 11 ? `55${fone}` : fone}?text=${encodeURIComponent(texto)}` : null;
+  return (
+    <Drawer title="Senha provisória" onClose={onClose}>
+      <div className="space-y-4 text-sm">
+        <p>Acesso de <b>{user.name}</b> ({user.email}). Esta senha aparece <b>só agora</b>: envie para a pessoa.</p>
+        <p className="select-all rounded-lg bg-slate-100 px-4 py-3 text-center font-mono text-2xl tracking-wider text-ink">{user.tempPassword}</p>
+        <div className="flex flex-wrap gap-2">
+          <button className="btn-primary" onClick={() => { void navigator.clipboard?.writeText(texto); setCopiado(true); }}>{copiado ? 'Copiado ✓' : 'Copiar mensagem com o acesso'}</button>
+          {wa && <a className="btn-ghost" href={wa} target="_blank" rel="noreferrer">Enviar pelo WhatsApp</a>}
+        </div>
+        <p className="text-xs text-ink-soft">No primeiro acesso, o sistema pede para a pessoa criar a senha dela. Se ela perder esta, abra o usuário e marque "Gerar nova senha provisória".</p>
+        <button className="btn-ghost w-full" onClick={onClose}>Fechar</button>
+      </div>
     </Drawer>
   );
 }

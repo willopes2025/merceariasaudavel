@@ -4,7 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 import { ForbiddenError } from '../errors/domain-error';
 import { setContext } from '../tenancy/request-context';
-import { PERMISSIONS_KEY, PUBLIC_KEY } from './decorators';
+import { PENDING_PASSWORD_KEY, PERMISSIONS_KEY, PUBLIC_KEY } from './decorators';
 import { PermissionResolver } from './permission-resolver';
 import type { TokenPayload } from './token-payload';
 
@@ -36,6 +36,10 @@ export class AuthGuard implements CanActivate {
       if (!now.active) throw new UnauthorizedException('Usuário desativado');
       permissions = now.permissions;
       storeIds = now.storeIds;
+      // Senha provisória: só pode ver quem é e criar a própria senha.
+      if (now.mustChangePassword && !this.reflector.getAllAndOverride<boolean>(PENDING_PASSWORD_KEY, [context.getHandler(), context.getClass()])) {
+        throw new ForbiddenError('PASSWORD_CHANGE_REQUIRED', 'Crie a sua senha para continuar.');
+      }
     }
 
     const required = this.reflector.getAllAndOverride<string[]>(PERMISSIONS_KEY, [context.getHandler(), context.getClass()]);

@@ -128,7 +128,18 @@ export interface SessionUser {
   permissions: string[];
   /** Lojas em que a pessoa trabalha; vazio = todas. */
   storeIds: string[];
+  /** Entrou com senha provisória: precisa criar a própria antes de usar o sistema. */
+  mustChangePassword?: boolean;
 }
+
+/** Troca da senha pela própria pessoa (obrigatória no primeiro acesso com senha provisória). */
+export const passwordChangeSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Informe a senha atual'),
+    newPassword: z.string().min(8, 'A nova senha tem pelo menos 8 caracteres').max(200),
+  })
+  .refine((d) => d.newPassword !== d.currentPassword, { message: 'A nova senha precisa ser diferente da atual', path: ['newPassword'] });
+export type PasswordChangeInput = z.infer<typeof passwordChangeSchema>;
 
 export interface LoginResult {
   accessToken: string;
@@ -190,7 +201,8 @@ export function stockStores<T extends { id: string; name: string; stockStoreId: 
 export const userCreateSchema = z.object({
   name: z.string().trim().min(2, 'Informe o nome').max(120),
   email: z.string().trim().toLowerCase().email('E-mail inválido'),
-  password: z.string().min(8, 'A senha tem pelo menos 8 caracteres').max(200),
+  /** Vazio = o sistema gera uma senha provisória e a pessoa troca no primeiro acesso. */
+  password: z.string().min(8, 'A senha tem pelo menos 8 caracteres').max(200).optional(),
   whatsapp: z.string().trim().max(30).optional().nullable(),
   roleCode: z.string().min(2),
   /** Vazio = todas as lojas. */
@@ -203,6 +215,8 @@ export const userUpdateSchema = userCreateSchema
   .extend({
     password: z.string().min(8, 'A senha tem pelo menos 8 caracteres').max(200).optional(),
     active: z.boolean().default(true),
+    /** Gera uma senha provisória nova (a pessoa troca no próximo acesso). */
+    resetPassword: z.boolean().optional(),
   });
 export type UserUpdateInput = z.infer<typeof userUpdateSchema>;
 
@@ -216,6 +230,10 @@ export interface UserRow {
   roleName: string | null;
   storeIds: string[];
   lastLoginAt: string | null;
+  /** Ainda está com a senha provisória (não entrou para trocar). */
+  mustChangePassword: boolean;
+  /** Só na resposta de criar ou de gerar nova senha: a senha provisória, mostrada uma vez. */
+  tempPassword?: string;
 }
 
 export interface RoleRow {

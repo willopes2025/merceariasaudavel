@@ -6,5 +6,5 @@
  * próximo login. A implementação fica no módulo de acesso, com cache curto.
  */
 export abstract class PermissionResolver {
-  abstract resolve(userId: string, tenantId: string): Promise<{ active: boolean; permissions: string[]; storeIds: string[] }>;
+  abstract resolve(userId: string, tenantId: string): Promise<{ active: boolean; permissions: string[]; storeIds: string[]; mustChangePassword?: boolean }>;
 }

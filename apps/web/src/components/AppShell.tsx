@@ -1,6 +1,7 @@
 import { BrandLogo, BrandMark } from '../brand/Brand';
 import { Suspense, useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChangePasswordScreen } from '../screens/ChangePasswordScreen';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import type { Modules, SessionUser } from '@mercearia/contracts';
 import { api, can, session } from '../lib/api';
@@ -38,6 +39,7 @@ export function Logo({ light = false }: { light?: boolean }) {
  */
 export function AppShell({ onSignOut }: { onSignOut: () => void }) {
   const location = useLocation();
+  const qc = useQueryClient();
   const [drawer, setDrawer] = useState(false);
   const me = useQuery({
     queryKey: ['me'],
@@ -119,6 +121,22 @@ export function AppShell({ onSignOut }: { onSignOut: () => void }) {
     </nav>
   );
 
+  // Senha provisória: antes de qualquer tela, a pessoa cria a própria senha.
+  if (me.data?.mustChangePassword) {
+    return (
+      <ChangePasswordScreen
+        forced
+        user={me.data}
+        onSignOut={onSignOut}
+        onDone={(u) => {
+          session.updateUser(u);
+          qc.setQueryData(['me'], u);
+          qc.invalidateQueries();
+        }}
+      />
+    );
+  }
+
   return (
     <div className="flex h-full">
       {!escondido && (
@@ -162,7 +180,7 @@ export function AppShell({ onSignOut }: { onSignOut: () => void }) {
           <div className="flex items-center gap-4 text-sm">
             <AlertsBell />
             <Link to="/ajuda" className="text-ink-soft hover:text-ink" title="Manual do sistema">Ajuda</Link>
-            <span className="hidden text-ink sm:inline">{me.data?.name}</span>
+            <Link to="/minha-senha" className="hidden text-ink hover:underline sm:inline" title="Trocar minha senha">{me.data?.name}</Link>
             <button className="text-ink-soft hover:text-ink" onClick={onSignOut}>
               Sair
             </button>

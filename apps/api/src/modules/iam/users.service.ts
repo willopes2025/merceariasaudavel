@@ -6,6 +6,7 @@ import { DomainError, ForbiddenError, NotFoundError } from '../../common/errors/
 import { PrismaService } from '../../common/prisma/prisma.service';
 import type { RequestContext } from '../../common/tenancy/request-context';
 import { AccessService } from './access.service';
+import { gerarSenhaProvisoria } from './temp-password';
 
 const OWNER = 'owner';
 
@@ -46,7 +47,9 @@ export class UsersService {
     const role = await this.findRole(ctx, input.roleCode);
     this.assertCanGrant(ctx, role.permissions);
     await this.assertStores(ctx, input.storeIds);
-    const passwordHash = await argon2.hash(input.password);
+    // Sem senha digitada, o sistema gera uma provisória: a pessoa cria a dela no primeiro acesso.
+    const tempPassword = input.password ? undefined : gerarSenhaProvisoria();
+    const passwordHash = await argon2.hash(input.password ?? tempPassword!);
 
     const user = await this.prisma.$transaction(async (tx) => {
       const created = await tx.appUser.create({
@@ -56,6 +59,7 @@ export class UsersService {
           email: input.email,
           whatsapp: input.whatsapp ?? null,
           passwordHash,
+          mustChangePassword: !!tempPassword,
           roleId: role.id,
         },
       });
@@ -69,8 +73,8 @@ export class UsersService {
         include: { role: true, stores: { select: { storeId: true } } },
       });
     });
-    await this.audit.record(ctx, 'user.create', 'app_user', user.id, { email: user.email, role: role.code });
-    return this.row(user);
+    await this.audit.record(ctx, 'user.create', 'app_user', user.id, { email: user.email, role: role.code, senhaProvisoria: !!tempPassword });
+    return { ...this.row(user), ...(tempPassword ? { tempPassword } : {}) };
   }
 
   async update(ctx: RequestContext, id: string, input: UserUpdateInput): Promise<UserRow> {
@@ -92,7 +96,9 @@ export class UsersService {
       throw new DomainError('LAST_OWNER', 'A organização precisa de pelo menos um proprietário ativo.');
     }
 
-    const passwordHash = input.password ? await argon2.hash(input.password) : undefined;
+    const tempPassword = input.resetPassword && !input.password ? gerarSenhaProvisoria() : undefined;
+    const novaSenha = input.password ?? tempPassword;
+    const passwordHash = novaSenha ? await argon2.hash(novaSenha) : undefined;
     const user = await this.prisma.$transaction(async (tx) => {
       await tx.appUser.update({
         where: { id },
@@ -102,7 +108,8 @@ export class UsersService {
           whatsapp: input.whatsapp ?? null,
           roleId: role.id,
           status,
-          ...(passwordHash ? { passwordHash } : {}),
+          // Senha definida por outra pessoa (gestão) é sempre provisória: quem usa troca no próximo acesso.
+          ...(passwordHash ? { passwordHash, mustChangePassword: id !== ctx.userId } : {}),
         },
       });
       await tx.userStore.deleteMany({ where: { userId: id } });
@@ -120,7 +127,7 @@ export class UsersService {
       stores: input.storeIds,
       passwordChanged: Boolean(passwordHash),
     });
-    return this.row(user);
+    return { ...this.row(user), ...(tempPassword ? { tempPassword } : {}) };
   }
 
   private async findRole(ctx: RequestContext, code: string) {
@@ -158,6 +165,7 @@ export class UsersService {
     whatsapp: string | null;
     status: string;
     lastLoginAt: Date | null;
+    mustChangePassword: boolean;
     role: { code: string; name: string } | null;
     stores: Array<{ storeId: string }>;
   }): UserRow {
@@ -167,6 +175,7 @@ export class UsersService {
       email: u.email,
       whatsapp: u.whatsapp,
       active: u.status === 'active',
+      mustChangePassword: u.mustChangePassword,
       roleCode: u.role?.code ?? null,
       roleName: u.role?.name ?? null,
       storeIds: u.stores.map((s) => s.storeId),
