@@ -1458,6 +1458,15 @@ model WaConversation {
   aiReplies     Int       @default(0) @map("ai_replies")
   /// A IA pediu ajuda da equipe.
   needsHuman    Boolean   @default(false) @map("needs_human")
+  /// Especialista da IA que está atendendo (chave na configuração); vazio = recepção.
+  aiSpecialist  String?   @map("ai_specialist")
+  aiTransfers   Int       @default(0) @map("ai_transfers")
+  /// Resumo do que a cliente já conversou (a IA lê nas próximas conversas).
+  aiMemory      String?   @map("ai_memory")
+  /// A IA saiu porque a equipe respondeu (no modo reserva ela pode voltar).
+  aiPausedByHuman Boolean @default(false) @map("ai_paused_by_human")
+  /// Último aviso automático de fora do horário.
+  outOfHoursAt  DateTime? @map("out_of_hours_at") @db.Timestamptz(6)
   unread        Int       @default(0)
   lastInboundAt DateTime? @map("last_inbound_at")
   lastMessageAt DateTime  @default(now()) @map("last_message_at")

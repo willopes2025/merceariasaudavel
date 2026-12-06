@@ -137,6 +137,18 @@ await check('permissões: atendente responde, preparo não vê, só a gestão co
   const cfg = ok(await call('/whatsapp/config', { token: owner }));
   ok(await call('/whatsapp/config', { token: owner, method: 'PUT', body: { ...cfg, instrucoes: 'Teste e2e' } }));
   assert.equal(ok(await call('/whatsapp/config', { token: owner })).instrucoes, 'Teste e2e');
+  // Agente completo: especialistas sugeridos, horário, ferramentas, lições e validação.
+  const sug = ok(await call('/whatsapp/config/especialistas-sugeridos', { token: owner }));
+  assert.ok(sug.length >= 4 && sug.every((e) => e.id && e.quando));
+  const completo = { ...cfg, conhecimento: 'Horário: 8h às 19h', especialistas: sug, licoes: [{ quando: 'perguntarem de whey vegano', fazer: 'ofereça o vegano' }], horario: { ...cfg.horario, ativo: true, dias: [1, 2, 3], inicio: '09:00', fim: '18:00' }, ferramentas: { ...cfg.ferramentas, pedidos: false }, reserva: true, reservaMin: 3 };
+  const salvo = ok(await call('/whatsapp/config', { token: owner, method: 'PUT', body: completo }));
+  assert.equal(salvo.especialistas.length, sug.length);
+  assert.equal(salvo.ferramentas.pedidos, false);
+  assert.equal(salvo.horario.inicio, '09:00');
+  assert.equal((await call('/whatsapp/config', { token: owner, method: 'PUT', body: { ...completo, esperaMinS: 20, esperaMaxS: 5 } })).status, 400);
+  assert.equal((await call('/whatsapp/config', { token: owner, method: 'PUT', body: { ...completo, especialistas: [sug[0], sug[0]] } })).status, 400);
+  const t = await call('/whatsapp/config/test', { token: owner, method: 'POST', body: { mensagens: [{ de: 'cliente', texto: 'oi' }] } });
+  assert.ok([200, 400].includes(t.status), String(t.status));
   ok(await call('/whatsapp/config', { token: owner, method: 'PUT', body: cfg }));
 });
 

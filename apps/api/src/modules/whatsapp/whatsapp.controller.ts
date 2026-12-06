@@ -10,7 +10,8 @@ import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import { WhatsappSender } from '../notify/whatsapp.sender';
 import { metaSignatureOk } from '../notify/whatsapp.provider';
 import { ErroEvolution, evoConfig, evoConectar, evoDesconectar, evoLer, evoRecriar, evoSegredo, evoSituacao } from '../notify/evolution';
-import { waConfigSchema } from './whatsapp.config';
+import { ESPECIALISTAS_SUGERIDOS, waConfigSchema } from './whatsapp.config';
+import { WhatsappAgentService } from './whatsapp-agent.service';
 import { WhatsappService, type Filtro } from './whatsapp.service';
 
 const uuid = new ParseUUIDPipe();
@@ -21,6 +22,14 @@ const iniciarSchema = z.object({ customerId: z.string().uuid().optional(), phone
 const carrinhoSchema = z.object({ itens: z.array(z.object({ productId: z.string().uuid(), quantity: z.number().int().min(1).max(50) })).min(1).max(30) });
 const produtoSchema = z.object({ productId: z.string().uuid() });
 const conectarSchema = z.object({ telefone: z.string().trim().max(20).optional() });
+const testeSchema = z.object({
+  mensagens: z.array(z.object({ de: z.enum(['cliente', 'ia']), texto: z.string().trim().min(1).max(2000) })).min(1).max(40),
+  especialistaId: z.string().max(40).nullish(),
+  transferencias: z.number().int().min(0).max(20).optional(),
+  customerId: z.string().uuid().nullish(),
+  /** Configuração ainda não salva (testar antes de salvar). */
+  config: z.unknown().optional(),
+});
 const FILTROS = ['abertas', 'minhas', 'equipe', 'ia', 'resolvidas', 'todas'];
 
 const igual = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
@@ -28,7 +37,10 @@ const igual = (a: string, b: string) => a.length === b.length && timingSafeEqual
 /** Atendimento no WhatsApp (equipe). */
 @Controller('whatsapp')
 export class WhatsappController {
-  constructor(private readonly wa: WhatsappService) {}
+  constructor(
+    private readonly wa: WhatsappService,
+    private readonly agente: WhatsappAgentService,
+  ) {}
 
   @Get('status')
   @RequiresPermission(PERMISSIONS.customerView)
@@ -55,6 +67,26 @@ export class WhatsappController {
   @RequiresPermission(PERMISSIONS.settingsManage)
   salvar(@Ctx() ctx: RequestContext, @Body(new ZodValidationPipe(waConfigSchema)) body: unknown) {
     return this.wa.salvarConfig(ctx.tenantId, body);
+  }
+
+  @Get('config/especialistas-sugeridos')
+  @RequiresPermission(PERMISSIONS.settingsManage)
+  sugeridos() {
+    return ESPECIALISTAS_SUGERIDOS;
+  }
+
+  /** Testa a IA sem mandar nada para o WhatsApp. */
+  @Post('config/test')
+  @HttpCode(200)
+  @RequiresPermission(PERMISSIONS.settingsManage)
+  async testar(@Ctx() ctx: RequestContext, @Body(new ZodValidationPipe(testeSchema)) d: z.infer<typeof testeSchema>) {
+    const config = d.config === undefined ? undefined : waConfigSchema.safeParse(d.config);
+    if (config && !config.success) throw new BadRequestException(config.error.issues[0]?.message ?? 'Configuração inválida');
+    try {
+      return await this.agente.testar(ctx.tenantId, await this.wa.slug(ctx.tenantId), { ...d, config: config?.data });
+    } catch (e) {
+      throw new BadRequestException((e as Error).message);
+    }
   }
 
   @Get('conversations')

@@ -1,4 +1,5 @@
 import { LeadPanel } from '../funnel/LeadPanel';
+import { AgenteIa, type ConfigIa } from './AgenteIa';
 import { EvolutionConnect } from '../../components/EvolutionConnect';
 import { Link } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -17,7 +18,6 @@ export interface Status { ligado: boolean; provedor: 'evolution' | 'zapi' | 'met
 interface Resumo { id: string; phone: string; name: string | null; customerId: string | null; status: 'aberta' | 'resolvida'; assignedTo: string | null; aiEnabled: boolean; needsHuman: boolean; unread: number; lastMessageAt: string; lastPreview: string | null; janelaAberta: boolean; janelaFechaEm: string | null }
 interface Mensagem { id: string; direction: 'in' | 'out'; author: 'cliente' | 'equipe' | 'ia' | 'sistema'; userName: string | null; text: string; media: string | null; status: string; error: string | null; createdAt: string }
 interface Conversa extends Resumo { assignedName: string | null; customer: { id: string; name: string; isMember: boolean; cashback: number; memberCode: string | null; allowWhatsapp: boolean } | null; messages: Mensagem[] }
-interface ConfigIa { ligado: boolean; nome: string; instrucoes: string; maxRespostas: number; pausarQuandoEquipeResponde: boolean; ignorados?: string[] }
 
 const FILTROS: [string, string][] = [['abertas', 'Abertas'], ['equipe', 'Precisam da equipe'], ['ia', 'IA atendendo'], ['minhas', 'Minhas'], ['resolvidas', 'Resolvidas']];
 const PROVEDOR: Record<string, string> = { evolution: 'Evolution API (QR Code)', zapi: 'Z-API (número por QR Code)', meta: 'API oficial do WhatsApp (Meta)', webhook: 'Webhook (Make, n8n, ponte)', teste: 'Teste (não envia nada)' };
@@ -332,32 +332,9 @@ function Cliente({ conversa, aoMudar }: { conversa: Conversa; aoMudar: (customer
 }
 
 export function Configurar({ status }: { status: Status }) {
-  const qc = useQueryClient();
   const cfg = useQuery({ queryKey: ['wa', 'config'], queryFn: () => api<ConfigIa>('/whatsapp/config') });
-  const [f, setF] = useState<ConfigIa | null>(null);
-  const salvar = useMutation({ mutationFn: (d: ConfigIa) => api('/whatsapp/config', { method: 'PUT', json: d }), onSuccess: () => { setF(null); qc.invalidateQueries({ queryKey: ['wa'] }); } });
-  if (cfg.isLoading) return <Loading />;
-  if (!cfg.data) return <ErrorBox error={cfg.error} />;
-  const v = f ?? cfg.data;
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <div className="card space-y-4 p-5">
-        <h2 className="font-display text-lg text-ink">Agente de IA</h2>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.ligado} onChange={(e) => setF({ ...v, ligado: e.target.checked })} /> Responder as clientes automaticamente</label>
-        <Field label="Nome do agente" hint="Como ele se apresenta (ex.: Sol).">
-          <input className="input max-w-xs" value={v.nome} onChange={(e) => setF({ ...v, nome: e.target.value })} />
-        </Field>
-        <Field label="Orientações da loja" hint="Tom, o que destacar e o que nunca fazer. Ex.: “Sempre ofereça o kit do mês”, “Entrega só até as 18h”.">
-          <textarea className="input" rows={6} value={v.instrucoes} onChange={(e) => setF({ ...v, instrucoes: e.target.value })} />
-        </Field>
-        <Field label="Respostas seguidas antes de chamar a equipe">
-          <input className="input w-24" type="number" min={1} max={40} value={v.maxRespostas} onChange={(e) => setF({ ...v, maxRespostas: Number(e.target.value) || 1 })} />
-        </Field>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.pausarQuandoEquipeResponde} onChange={(e) => setF({ ...v, pausarQuandoEquipeResponde: e.target.checked })} /> Quando alguém da equipe responde, a IA para naquela conversa</label>
-        <p className="text-xs text-ink-soft">O agente consulta o catálogo do app (preço, preço de membro, ofertas e o que tem disponível), monta o carrinho em um link da loja online, informa entrega e clube, mostra o cashback e a situação dos pedidos da cliente, e chama a equipe em reclamação, troca, problema de pagamento ou quando pedem uma pessoa. Precisa da chave do Claude em Configurações → Integrações.</p>
-        <ErrorBox error={salvar.error} />
-        <button className="btn-primary" disabled={!f || salvar.isPending} onClick={() => f && salvar.mutate(f)}>Salvar</button>
-      </div>
+    <div className="space-y-4">
       <div className="card space-y-3 p-5 text-sm">
         <h2 className="font-display text-lg text-ink">Canal</h2>
         <p>{status.provedor ? <>Conectado por <b>{PROVEDOR[status.provedor]}</b>.</> : <b>Desconectado.</b>}</p>
@@ -371,12 +348,10 @@ export function Configurar({ status }: { status: Status }) {
           </Field>
         )}
         {status.faltaSegredo && <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-800">Falta gerar o segredo de entrada em <Link className="font-medium text-brand underline" to="/configuracoes/integracoes">Configurações → Integrações</Link>: sem ele as mensagens das clientes não entram.</div>}
-        <Ignorados lista={cfg.data.ignorados ?? []} />
-        <div className="space-y-2 text-ink-soft">
-          <p><b className="text-ink">Para conectar</b>, a gestão escolhe o provedor (Z-API ou API oficial da Meta) e cola as chaves em <Link className="font-medium text-brand underline" to="/configuracoes/integracoes">Configurações → Integrações</Link>. Vale na hora, sem reiniciar.</p>
-          <p>Na API oficial, fora das 24 h só vão modelos aprovados.</p>
-        </div>
+        <Ignorados lista={cfg.data?.ignorados ?? []} />
+        <p className="text-ink-soft"><b className="text-ink">Para conectar</b>, a gestão escolhe o provedor (Evolution por QR Code, Z-API ou API oficial da Meta) e cola as chaves em <Link className="font-medium text-brand underline" to="/configuracoes/integracoes">Configurações → Integrações</Link>. Na API oficial, fora das 24 h só vão modelos aprovados.</p>
       </div>
+      <AgenteIa />
     </div>
   );
 }

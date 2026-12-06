@@ -47,7 +47,9 @@ export class WhatsappService implements OnModuleInit {
 
   async config(tenantId: string): Promise<WaConfig> {
     const s = await this.prisma.tenantSetting.findUnique({ where: { tenantId }, select: { whatsappConfig: true } });
-    return { ...WA_PADRAO, ...((s?.whatsappConfig as Partial<WaConfig> | null) ?? {}) };
+    const gravada = (s?.whatsappConfig as Partial<WaConfig> | null) ?? {};
+    const r = waConfigSchema.safeParse(gravada);
+    return r.success ? r.data : { ...WA_PADRAO, ...gravada };
   }
 
   async salvarConfig(tenantId: string, input: unknown) {
@@ -104,7 +106,7 @@ export class WhatsappService implements OnModuleInit {
       const agora = new Date();
       if (m.fromMe) {
         // Alguém da equipe respondeu pelo celular da loja.
-        await this.prisma.waConversation.update({ where: { id: conv.id }, data: { lastMessageAt: agora, lastPreview: texto.slice(0, 120), aiReplies: 0, needsHuman: false, ...(cfg.pausarQuandoEquipeResponde ? { aiEnabled: false } : {}) } });
+        await this.prisma.waConversation.update({ where: { id: conv.id }, data: { lastMessageAt: agora, lastPreview: texto.slice(0, 120), aiReplies: 0, needsHuman: false, ...(cfg.pausarQuandoEquipeResponde ? { aiEnabled: false, aiPausedByHuman: true } : {}) } });
         continue;
       }
       await this.prisma.waConversation.update({
@@ -221,14 +223,14 @@ export class WhatsappService implements OnModuleInit {
 
   private async equipeEntrou(ctx: RequestContext, id: string) {
     const cfg = await this.config(ctx.tenantId);
-    await this.prisma.waConversation.update({ where: { id }, data: { aiReplies: 0, needsHuman: false, ...(cfg.pausarQuandoEquipeResponde ? { aiEnabled: false } : {}) } });
+    await this.prisma.waConversation.update({ where: { id }, data: { aiReplies: 0, needsHuman: false, ...(cfg.pausarQuandoEquipeResponde ? { aiEnabled: false, aiPausedByHuman: true } : {}) } });
   }
 
   async mudar(ctx: RequestContext, id: string, d: { status?: 'aberta' | 'resolvida'; aiEnabled?: boolean; assumir?: boolean; customerId?: string | null }) {
     const c = await this.minha(ctx, id);
     const data: Prisma.WaConversationUpdateInput = {};
     if (d.status) data.status = d.status;
-    if (d.aiEnabled !== undefined) Object.assign(data, { aiEnabled: d.aiEnabled, ...(d.aiEnabled ? { aiReplies: 0, needsHuman: false } : {}) });
+    if (d.aiEnabled !== undefined) Object.assign(data, { aiEnabled: d.aiEnabled, aiPausedByHuman: false, ...(d.aiEnabled ? { aiReplies: 0, needsHuman: false, aiSpecialist: null, aiTransfers: 0 } : {}) });
     if (d.assumir !== undefined) data.assignedTo = d.assumir ? ctx.userId : null;
     if (d.customerId !== undefined) {
       if (d.customerId) {
