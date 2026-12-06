@@ -9,6 +9,7 @@ import type { RequestContext } from '../../common/tenancy/request-context';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import { WhatsappSender } from '../notify/whatsapp.sender';
 import { metaSignatureOk } from '../notify/whatsapp.provider';
+import { ErroEvolution, evoConfig, evoConectar, evoDesconectar, evoLer, evoRecriar, evoSegredo, evoSituacao } from '../notify/evolution';
 import { waConfigSchema } from './whatsapp.config';
 import { WhatsappService, type Filtro } from './whatsapp.service';
 
@@ -19,6 +20,7 @@ const mudarSchema = z.object({ status: z.enum(['aberta', 'resolvida']).optional(
 const iniciarSchema = z.object({ customerId: z.string().uuid().optional(), phone: z.string().max(30).optional() }).refine((d) => d.customerId || d.phone, 'Diga a cliente ou o celular');
 const carrinhoSchema = z.object({ itens: z.array(z.object({ productId: z.string().uuid(), quantity: z.number().int().min(1).max(50) })).min(1).max(30) });
 const produtoSchema = z.object({ productId: z.string().uuid() });
+const conectarSchema = z.object({ telefone: z.string().trim().max(20).optional() });
 const FILTROS = ['abertas', 'minhas', 'equipe', 'ia', 'resolvidas', 'todas'];
 
 const igual = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
@@ -35,12 +37,12 @@ export class WhatsappController {
     const cfg = await this.wa.config(ctx.tenantId);
     const gestao = ctx.permissions.includes('*') || ctx.permissions.includes(PERMISSIONS.settingsManage);
     let entrada: string | null = null;
-    if (gestao && canal.provedor) {
+    if (gestao && canal.provedor && canal.provedor !== 'evolution') {
       const base = `${(process.env.PUBLIC_URL ?? '').replace(/\/$/, '')}/v1/whatsapp`;
       const slug = await this.wa.slug(ctx.tenantId).catch(() => 'sua-loja');
       entrada = canal.provedor === 'meta' ? `${base}/meta/${slug}` : integ('WHATSAPP_INBOUND_SECRET') ? `${base}/in/${slug}/${integ('WHATSAPP_INBOUND_SECRET')}` : null;
     }
-    return { ...canal, slug: await this.wa.slug(ctx.tenantId).catch(() => null), ia: { ligado: cfg.ligado, nome: cfg.nome }, entrada, faltaSegredo: canal.provedor !== null && canal.provedor !== 'meta' && !integ('WHATSAPP_INBOUND_SECRET') };
+    return { ...canal, slug: await this.wa.slug(ctx.tenantId).catch(() => null), ia: { ligado: cfg.ligado, nome: cfg.nome }, entrada, faltaSegredo: canal.provedor !== null && canal.provedor !== 'meta' && canal.provedor !== 'evolution' && !integ('WHATSAPP_INBOUND_SECRET') };
   }
 
   @Get('config')
@@ -97,6 +99,34 @@ export class WhatsappController {
     return this.wa.enviarProduto(ctx, id, d.productId);
   }
 
+  /** Evolution API: situação da conexão do número (QR Code / código). */
+  @Get('evolution')
+  @RequiresPermission(PERMISSIONS.settingsManage)
+  evolution() {
+    return evoSituacao();
+  }
+
+  /** Mostra o QR Code, ou o código de pareamento quando vem o telefone (conectar sem QR). */
+  @Post('evolution/connect')
+  @RequiresPermission(PERMISSIONS.settingsManage)
+  async evolutionConectar(@Ctx() ctx: RequestContext, @Body(new ZodValidationPipe(conectarSchema)) d: z.infer<typeof conectarSchema>) {
+    const slug = await this.wa.slug(ctx.tenantId);
+    return evoConectar(slug, d.telefone).catch(erroEvo);
+  }
+
+  @Post('evolution/logout')
+  @RequiresPermission(PERMISSIONS.settingsManage)
+  async evolutionSair() {
+    await evoDesconectar().catch(erroEvo);
+    return evoSituacao();
+  }
+
+  @Post('evolution/reset')
+  @RequiresPermission(PERMISSIONS.settingsManage)
+  async evolutionRecriar(@Ctx() ctx: RequestContext) {
+    return evoRecriar(await this.wa.slug(ctx.tenantId)).catch(erroEvo);
+  }
+
   @Post('conversations/:id/cart')
   @RequiresPermission(PERMISSIONS.customerManage)
   carrinho(@Ctx() ctx: RequestContext, @Param('id', uuid) id: string, @Body(new ZodValidationPipe(carrinhoSchema)) d: z.infer<typeof carrinhoSchema>) {
@@ -125,6 +155,16 @@ export class WhatsappWebhookController {
     return this.wa.receber(slug, p.parse(body));
   }
 
+  /** Evolution API: o servidor entrega as mensagens aqui (o segredo é derivado do nome da instância). */
+  @Post('whatsapp/evolution/:slug/:secret')
+  @HttpCode(200)
+  async evolutionEntrada(@Param('slug') slug: string, @Param('secret') secret: string, @Body() body: unknown) {
+    const c = evoConfig();
+    if (!c) throw new ServiceUnavailableException('Evolution API não configurada.');
+    if (!igual(secret, evoSegredo(c.instancia))) throw new ForbiddenException();
+    return this.wa.receber(slug, { messages: evoLer(body), statuses: [] });
+  }
+
   /** API oficial: verificação do webhook pela Meta. */
   @Get('whatsapp/meta/:slug')
   verificar(@Query('hub.mode') mode: string, @Query('hub.verify_token') token: string, @Query('hub.challenge') challenge: string, @Res() res: Response) {
@@ -148,4 +188,10 @@ export class WhatsappWebhookController {
     if (!/^[\w-]{8,20}$/.test(id)) throw new BadRequestException('Link inválido.');
     return this.wa.carrinho(slug, id);
   }
+}
+
+/** Erro do servidor Evolution vira mensagem clara para a tela (400), em vez de erro interno. */
+function erroEvo(e: unknown): never {
+  if (e instanceof ErroEvolution) throw new BadRequestException(e.message);
+  throw e;
 }

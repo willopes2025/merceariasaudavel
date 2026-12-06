@@ -16,6 +16,9 @@ echo "1/5 · Backup do banco"
 echo "2/5 · Baixando o código novo"
 git pull --ff-only
 
+echo "2b · Servidor de WhatsApp por QR Code (Evolution)"
+./scripts/whatsapp-servidor.sh || echo "!! O servidor de WhatsApp não subiu (o resto da atualização continua). Veja: $COMPOSE logs --tail=40 mercearia-whatsapp"
+
 echo "3/5 · Reconstruindo (leva alguns minutos)"
 $COMPOSE up -d --build mercearia-app
 

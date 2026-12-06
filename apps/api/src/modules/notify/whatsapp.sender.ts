@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { cfg, onIntegrationsChange } from '../../common/config/integrations';
+import { evoConfig, evolutionProvider } from './evolution';
 import { metaProvider, testeProvider, webhookProvider, zapiProvider, type SendResult, type WaProvider } from './whatsapp.provider';
 
 export type { SendResult } from './whatsapp.provider';
@@ -15,6 +16,7 @@ export interface SendMeta {
  * Canal de WhatsApp da Mercearia: o ÚNICO ponto do sistema que manda mensagem.
  * O provedor sai de Configurações → Integrações (ou do .env do servidor):
  *   Z-API (número por QR Code):  ZAPI_INSTANCE_ID, ZAPI_TOKEN, ZAPI_CLIENT_TOKEN
+ *   Evolution API (QR Code):     EVOLUTION_URL, EVOLUTION_API_KEY ou EVOLUTION_INSTANCE_TOKEN (ver evolution.ts)
  *   API oficial (Meta):          META_WA_TOKEN, META_WA_PHONE_ID, META_WA_APP_SECRET, META_WA_VERIFY_TOKEN
  *   Webhook genérico:            WHATSAPP_WEBHOOK_URL (POST {"phone","message"})
  * Com mais de um, WHATSAPP_PROVIDER escolhe (zapi | meta | webhook). Sem nenhum, fica desligado.
@@ -56,7 +58,7 @@ export class WhatsappSender {
   }
 }
 
-const CHAVES_WA = ['WHATSAPP_PROVIDER', 'ZAPI_INSTANCE_ID', 'ZAPI_TOKEN', 'ZAPI_CLIENT_TOKEN', 'META_WA_TOKEN', 'META_WA_PHONE_ID', 'WHATSAPP_WEBHOOK_URL'];
+const CHAVES_WA = ['WHATSAPP_PROVIDER', 'ZAPI_INSTANCE_ID', 'ZAPI_TOKEN', 'ZAPI_CLIENT_TOKEN', 'META_WA_TOKEN', 'META_WA_PHONE_ID', 'WHATSAPP_WEBHOOK_URL', 'EVOLUTION_URL', 'EVOLUTION_API_KEY', 'EVOLUTION_INSTANCE', 'EVOLUTION_INSTANCE_TOKEN'];
 
 function escolher(log: Logger): WaProvider | null {
   const env = cfg;
@@ -64,6 +66,10 @@ function escolher(log: Logger): WaProvider | null {
   const opcoes: Record<string, () => WaProvider | null> = {
     teste: () => testeProvider(),
     zapi: () => (env('ZAPI_INSTANCE_ID') && env('ZAPI_TOKEN') ? zapiProvider(env('ZAPI_INSTANCE_ID')!, env('ZAPI_TOKEN')!, env('ZAPI_CLIENT_TOKEN')) : null),
+    evolution: () => {
+      const c = evoConfig();
+      return c ? evolutionProvider(c) : null;
+    },
     meta: () => (env('META_WA_TOKEN') && env('META_WA_PHONE_ID') ? metaProvider(env('META_WA_TOKEN')!, env('META_WA_PHONE_ID')!) : null),
     webhook: () => {
       const url = validUrl(env('WHATSAPP_WEBHOOK_URL'));

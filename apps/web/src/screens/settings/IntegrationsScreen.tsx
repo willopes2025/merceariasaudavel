@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { INTEGRATION_GROUPS, type IntegrationFieldDef, type IntegrationFieldStatus, type IntegrationsReport } from '@mercearia/contracts';
 import { api } from '../../lib/api';
 import { ErrorBox, Loading, PageHeader } from '../../components/ui';
+import { EvolutionConnect } from '../../components/EvolutionConnect';
 
 const ORIGEM: Record<string, string> = { tela: 'gravado aqui', env: 'vem do servidor (.env)' };
 
@@ -63,7 +64,7 @@ function Grupo({ id, fields, status, links, canEdit }: { id: string; fields: Int
     onSuccess: atualizar,
   });
   const provedor = vals.WHATSAPP_PROVIDER ?? status.find((s) => s.key === 'WHATSAPP_PROVIDER')?.value ?? '';
-  const visivel = (k: string) => id !== 'whatsapp' || k === 'WHATSAPP_PROVIDER' || (provedor === 'meta' ? k.startsWith('META_') : provedor === 'zapi' ? k.startsWith('ZAPI_') || k === 'WHATSAPP_INBOUND_SECRET' : false);
+  const visivel = (k: string) => id !== 'whatsapp' || k === 'WHATSAPP_PROVIDER' || (provedor === 'meta' ? k.startsWith('META_') : provedor === 'zapi' ? k.startsWith('ZAPI_') || k === 'WHATSAPP_INBOUND_SECRET' : provedor === 'evolution' ? k.startsWith('EVOLUTION_') : false);
   const sujo = Object.values(vals).some((v) => v.trim());
   return (
     <div className="space-y-3 border-t border-slate-200 p-4">
@@ -106,6 +107,7 @@ function Grupo({ id, fields, status, links, canEdit }: { id: string; fields: Int
           </div>
         );
       })}
+      {id === 'whatsapp' && status.find((x) => x.key === 'WHATSAPP_PROVIDER')?.value === 'evolution' && <EvolutionConnect />}
       {links.length > 0 && (
         <div className="rounded-lg bg-slate-50 p-3 text-sm">
           <p className="mb-1 font-medium text-ink">Endereços para colar no painel do serviço</p>

@@ -87,7 +87,7 @@ export class IntegrationsService implements OnModuleInit {
       });
       const prov = cfg('WHATSAPP_PROVIDER');
       const exigidos =
-        g.id === 'whatsapp' ? (prov === 'meta' ? ['META_WA_PHONE_ID', 'META_WA_TOKEN'] : prov === 'zapi' ? ['ZAPI_INSTANCE_ID', 'ZAPI_TOKEN'] : ['WHATSAPP_PROVIDER']) : g.required;
+        g.id === 'whatsapp' ? (prov === 'meta' ? ['META_WA_PHONE_ID', 'META_WA_TOKEN'] : prov === 'zapi' ? ['ZAPI_INSTANCE_ID', 'ZAPI_TOKEN'] : prov === 'evolution' ? ['EVOLUTION_URL'] : ['WHATSAPP_PROVIDER']) : g.required;
       return { id: g.id, ready: exigidos.every((k) => !!cfg(k)), fields, links: canEdit ? (links[g.id] ?? []) : [] };
     });
     return { canEdit, readOnlyReason: canEdit ? null : SO_LEITURA, groups };

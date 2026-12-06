@@ -23,7 +23,7 @@ export interface StatusUpdate {
   error: string | null;
 }
 
-export type ProviderKind = 'zapi' | 'meta' | 'webhook' | 'teste';
+export type ProviderKind = 'zapi' | 'meta' | 'evolution' | 'webhook' | 'teste';
 
 export interface WaProvider {
   kind: ProviderKind;

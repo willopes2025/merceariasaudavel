@@ -1,3 +1,4 @@
+import { EvolutionConnect } from '../../components/EvolutionConnect';
 import { Link } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -11,14 +12,14 @@ import { Empty, ErrorBox, Field, Loading, PageHeader } from '../../components/ui
  * produto e carrinho (link da loja online) dentro da conversa.
  */
 
-interface Status { ligado: boolean; provedor: 'zapi' | 'meta' | 'webhook' | 'teste' | null; janela24h: boolean; modelos: boolean; slug: string | null; ia: { ligado: boolean; nome: string }; entrada: string | null; faltaSegredo: boolean }
+interface Status { ligado: boolean; provedor: 'evolution' | 'zapi' | 'meta' | 'webhook' | 'teste' | null; janela24h: boolean; modelos: boolean; slug: string | null; ia: { ligado: boolean; nome: string }; entrada: string | null; faltaSegredo: boolean }
 interface Resumo { id: string; phone: string; name: string | null; customerId: string | null; status: 'aberta' | 'resolvida'; assignedTo: string | null; aiEnabled: boolean; needsHuman: boolean; unread: number; lastMessageAt: string; lastPreview: string | null; janelaAberta: boolean; janelaFechaEm: string | null }
 interface Mensagem { id: string; direction: 'in' | 'out'; author: 'cliente' | 'equipe' | 'ia' | 'sistema'; userName: string | null; text: string; media: string | null; status: string; error: string | null; createdAt: string }
 interface Conversa extends Resumo { assignedName: string | null; customer: { id: string; name: string; isMember: boolean; cashback: number; memberCode: string | null; allowWhatsapp: boolean } | null; messages: Mensagem[] }
 interface ConfigIa { ligado: boolean; nome: string; instrucoes: string; maxRespostas: number; pausarQuandoEquipeResponde: boolean }
 
 const FILTROS: [string, string][] = [['abertas', 'Abertas'], ['equipe', 'Precisam da equipe'], ['ia', 'IA atendendo'], ['minhas', 'Minhas'], ['resolvidas', 'Resolvidas']];
-const PROVEDOR: Record<string, string> = { zapi: 'Z-API (número por QR Code)', meta: 'API oficial do WhatsApp (Meta)', webhook: 'Webhook (Make, n8n, ponte)', teste: 'Teste (não envia nada)' };
+const PROVEDOR: Record<string, string> = { evolution: 'Evolution API (QR Code)', zapi: 'Z-API (número por QR Code)', meta: 'API oficial do WhatsApp (Meta)', webhook: 'Webhook (Make, n8n, ponte)', teste: 'Teste (não envia nada)' };
 const nomeDe = (c: { name: string | null; phone: string }) => c.name || formatPhone(c.phone);
 
 export function WhatsappScreen() {
@@ -46,7 +47,7 @@ export function WhatsappScreen() {
         <>
           {!status.data!.ligado && (
             <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-              O WhatsApp ainda não está conectado no servidor. {gestao ? 'Veja em Configurar como ligar (Z-API ou API oficial).' : 'Peça para a gestão conectar.'} Dá para ver as conversas, mas nada é enviado.
+              O WhatsApp ainda não está conectado no servidor. {gestao ? 'Veja em Configurar como ligar (Evolution por QR Code, Z-API ou API oficial).' : 'Peça para a gestão conectar.'} Dá para ver as conversas, mas nada é enviado.
             </div>
           )}
           {aba === 'atendimento' ? <Atendimento status={status.data!} /> : <Configurar status={status.data!} />}
@@ -342,13 +343,14 @@ function Configurar({ status }: { status: Status }) {
           <input className="input w-24" type="number" min={1} max={40} value={v.maxRespostas} onChange={(e) => setF({ ...v, maxRespostas: Number(e.target.value) || 1 })} />
         </Field>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.pausarQuandoEquipeResponde} onChange={(e) => setF({ ...v, pausarQuandoEquipeResponde: e.target.checked })} /> Quando alguém da equipe responde, a IA para naquela conversa</label>
-        <p className="text-xs text-ink-soft">O agente consulta o catálogo do app (preço, preço de membro, ofertas e o que tem disponível), monta o carrinho em um link da loja online, informa entrega e clube, mostra o cashback e a situação dos pedidos da cliente, e chama a equipe em reclamação, troca, problema de pagamento ou quando pedem uma pessoa. Precisa da chave do Claude (ANTHROPIC_API_KEY) no servidor.</p>
+        <p className="text-xs text-ink-soft">O agente consulta o catálogo do app (preço, preço de membro, ofertas e o que tem disponível), monta o carrinho em um link da loja online, informa entrega e clube, mostra o cashback e a situação dos pedidos da cliente, e chama a equipe em reclamação, troca, problema de pagamento ou quando pedem uma pessoa. Precisa da chave do Claude em Configurações → Integrações.</p>
         <ErrorBox error={salvar.error} />
         <button className="btn-primary" disabled={!f || salvar.isPending} onClick={() => f && salvar.mutate(f)}>Salvar</button>
       </div>
       <div className="card space-y-3 p-5 text-sm">
         <h2 className="font-display text-lg text-ink">Canal</h2>
         <p>{status.provedor ? <>Conectado por <b>{PROVEDOR[status.provedor]}</b>.</> : <b>Desconectado.</b>}</p>
+        {status.provedor === 'evolution' && <EvolutionConnect />}
         {status.entrada && (
           <Field label={status.provedor === 'meta' ? 'URL do webhook (cole no app da Meta › WhatsApp › Configuração)' : 'URL para receber mensagens (cole no webhook "Ao receber" da Z-API)'}>
             <div className="flex gap-2">

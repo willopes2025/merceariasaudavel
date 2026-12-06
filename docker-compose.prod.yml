@@ -40,7 +40,10 @@ services:
       DB_ISOLATION: ${DB_ISOLATION:-on}
       DB_POOL_MAX: ${DB_POOL_MAX:-10}
       APP_VERSION: ${APP_VERSION:-fase-1}
-      # WhatsApp: Z-API (QR Code) ou API oficial (Meta). Sem as chaves, fica desligado.
+      # WhatsApp: Evolution (QR Code, servidor abaixo), Z-API ou API oficial (Meta). Escolha em Configurações → Integrações.
+      EVOLUTION_URL: ${EVOLUTION_URL:-http://mercearia-whatsapp:8080}
+      EVOLUTION_API_KEY: ${EVOLUTION_API_KEY:-}
+      EVOLUTION_WEBHOOK_URL: http://mercearia-app:3000
       WHATSAPP_PROVIDER: ${WHATSAPP_PROVIDER:-}
       WHATSAPP_INBOUND_SECRET: ${WHATSAPP_INBOUND_SECRET:-}
       ZAPI_INSTANCE_ID: ${ZAPI_INSTANCE_ID:-}
@@ -88,8 +91,47 @@ services:
     mem_limit: 768m
     networks: [interna, soul]
 
+  # WhatsApp por QR Code (Evolution API, código aberto), no modelo da Aritana. Sem porta aberta para a internet:
+  # só o sistema fala com ele, pela rede interna. A sessão do celular fica no volume e no banco "evolution"
+  # (o mesmo Postgres da Mercearia, base separada). Criado e ligado por scripts/whatsapp-servidor.sh.
+  mercearia-whatsapp:
+    image: ${EVOLUTION_IMAGE:-evoapicloud/evolution-api:v2.3.8}
+    restart: unless-stopped
+    depends_on:
+      mercearia-db:
+        condition: service_healthy
+    environment:
+      SERVER_URL: http://mercearia-whatsapp:8080
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:-troque-rodando-scripts-whatsapp-servidor}
+      DEL_INSTANCE: "false"
+      LANGUAGE: pt-BR
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://${POSTGRES_USER:-mercearia}:${POSTGRES_PASSWORD}@mercearia-db:5432/evolution?schema=public
+      DATABASE_CONNECTION_CLIENT_NAME: mercearia
+      DATABASE_SAVE_DATA_INSTANCE: "true"
+      DATABASE_SAVE_DATA_NEW_MESSAGE: "false"
+      DATABASE_SAVE_MESSAGE_UPDATE: "false"
+      DATABASE_SAVE_DATA_CONTACTS: "false"
+      DATABASE_SAVE_DATA_CHATS: "false"
+      DATABASE_SAVE_DATA_LABELS: "false"
+      DATABASE_SAVE_DATA_HISTORIC: "false"
+      CACHE_REDIS_ENABLED: "false"
+      CACHE_LOCAL_ENABLED: "true"
+      WEBHOOK_GLOBAL_ENABLED: "false"
+      CONFIG_SESSION_PHONE_CLIENT: Mercearia Saudavel
+      CONFIG_SESSION_PHONE_NAME: Chrome
+      CONFIG_SESSION_PHONE_VERSION: ${EVOLUTION_VERSAO_WHATSAPP:-}
+      QRCODE_LIMIT: "30"
+      LOG_LEVEL: ERROR,WARN
+      LOG_BAILEYS: error
+    volumes:
+      - mercearia_whatsapp:/evolution/instances
+    mem_limit: 512m
+    networks: [interna]
+
 volumes:
   mercearia_pgdata:
+  mercearia_whatsapp:
 
 networks:
   interna:
