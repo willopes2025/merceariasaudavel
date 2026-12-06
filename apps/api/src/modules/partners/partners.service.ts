@@ -204,6 +204,7 @@ export class PartnersService {
       id: r.id,
       name: r.name,
       kind: r.kind as PartnerKind,
+      specialty: r.specialty,
       document: r.document,
       phone: r.phone,
       email: r.email,

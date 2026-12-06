@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatMoney, todayBR, type Dre, type DreEntry, type DreLine, type DreView, type FinanceConfig } from '@mercearia/contracts';
+import { formatMoney, todayBR, type Dre, type DreEntry, type DreLine, type DreView, type DreYear, type FinanceConfig } from '@mercearia/contracts';
 import { api, can } from '../../lib/api';
 import { Drawer, ErrorBox, Field, Loading, PageHeader } from '../../components/ui';
 import { formatDay } from '../../components/format';
@@ -25,10 +25,16 @@ export function DreScreen() {
   const [config, setConfig] = useState(false);
   const [abertas, setAbertas] = useState<Set<string>>(new Set());
   const [conta, setConta] = useState<DreLine | null>(null);
+  const [modo, setModo] = useState<'mes' | 'ano'>('mes');
+  const [ano, setAno] = useState(Number(todayBR().slice(0, 4)));
   const p = periodo ?? limites(mes);
-  const q = useQuery({ queryKey: ['dre', view, p.from, p.to], queryFn: () => api<Dre>(`/reports/dre?view=${view}&from=${p.from}&to=${p.to}`) });
-  const d = q.data;
-  const colunas = d ? (porCanal ? d.columns : d.columns.filter((c) => c.key === 'total')) : [];
+  const qMes = useQuery({ enabled: modo === 'mes', queryKey: ['dre', view, p.from, p.to], queryFn: () => api<Dre>(`/reports/dre?view=${view}&from=${p.from}&to=${p.to}`) });
+  const qAno = useQuery({ enabled: modo === 'ano', queryKey: ['dre', 'ano', view, ano], queryFn: () => api<DreYear>(`/reports/dre/year?view=${view}&year=${ano}`) });
+  const q = modo === 'ano' ? qAno : qMes;
+  // O ano vira um "DRE" com uma coluna por mês: a mesma tabela mostra os dois.
+  const d: Dre | undefined = modo === 'ano' ? (qAno.data ? { ...qAno.data, previous: { from: '', to: '', values: {} } } : undefined) : qMes.data;
+  const multi = porCanal || modo === 'ano';
+  const colunas = d ? (multi ? d.columns : d.columns.filter((c) => c.key === 'total')) : [];
   const base = d?.lines.find((l) => l.key === (view === 'caixa' ? 'entradas' : 'receita_liquida'))?.values ?? {};
   const linhas = d?.lines ?? [];
   const porChave = new Map(linhas.map((l) => [l.key, l]));
@@ -54,7 +60,7 @@ export function DreScreen() {
   const alternar = (k: string) => setAbertas((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const abrirTudo = () => setAbertas(abertas.size ? new Set() : new Set(temFilhos));
   return (
-    <div className="max-w-6xl space-y-4">
+    <div className={`${modo === 'ano' ? 'max-w-none' : 'max-w-6xl'} space-y-4`}>
       <PageHeader title="DRE" subtitle="Resultado do negócio, do faturamento ao lucro. Abra cada grupo para ver as contas, quanto cada uma representa e os lançamentos por trás. Competência = pela data da venda e do mês da despesa; caixa = pelo dia em que o dinheiro entrou ou saiu." action={can('finance.manage') ? <button className="btn-ghost" onClick={() => setConfig(!config)}>Configurar</button> : undefined} />
       {config && <Configurar onClose={() => setConfig(false)} />}
       <div className="flex flex-wrap items-end gap-2">
@@ -68,11 +74,33 @@ export function DreScreen() {
             <button key={k} role="tab" aria-selected={view === k} onClick={() => setView(k)} className={`rounded-md px-3 py-1.5 text-sm font-medium ${view === k ? 'bg-brand text-white' : 'text-ink-soft'}`}>{t}</button>
           ))}
         </div>
-        <Field label="Mês"><input className="input w-40" type="month" value={mes} onChange={(e) => { setMes(e.target.value || mesAtual()); setPeriodo(null); }} /></Field>
-        <Field label="Ou de"><input className="input w-40" type="date" value={p.from} onChange={(e) => e.target.value && setPeriodo({ from: e.target.value, to: p.to })} /></Field>
-        <Field label="até"><input className="input w-40" type="date" value={p.to} onChange={(e) => e.target.value && setPeriodo({ from: p.from, to: e.target.value })} /></Field>
+        <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5" role="tablist" aria-label="Período">
+          {(
+            [
+              ['mes', 'Um período'],
+              ['ano', 'Ano mês a mês'],
+            ] as const
+          ).map(([k, t]) => (
+            <button key={k} role="tab" aria-selected={modo === k} onClick={() => setModo(k)} className={`rounded-md px-3 py-1.5 text-sm font-medium ${modo === k ? 'bg-brand text-white' : 'text-ink-soft'}`}>{t}</button>
+          ))}
+        </div>
+        {modo === 'ano' ? (
+          <Field label="Ano">
+            <div className="flex items-center gap-1">
+              <button className="btn-ghost px-2" aria-label="Ano anterior" onClick={() => setAno(ano - 1)}>‹</button>
+              <input className="input w-24 text-center" inputMode="numeric" value={ano} onChange={(e) => { const n = Number(e.target.value); if (n > 1999 && n < 2101) setAno(n); }} />
+              <button className="btn-ghost px-2" aria-label="Próximo ano" onClick={() => setAno(ano + 1)}>›</button>
+            </div>
+          </Field>
+        ) : (
+          <>
+            <Field label="Mês"><input className="input w-40" type="month" value={mes} onChange={(e) => { setMes(e.target.value || mesAtual()); setPeriodo(null); }} /></Field>
+            <Field label="Ou de"><input className="input w-40" type="date" value={p.from} onChange={(e) => e.target.value && setPeriodo({ from: e.target.value, to: p.to })} /></Field>
+            <Field label="até"><input className="input w-40" type="date" value={p.to} onChange={(e) => e.target.value && setPeriodo({ from: p.from, to: e.target.value })} /></Field>
+          </>
+        )}
         <button className="btn-ghost mb-0.5" onClick={abrirTudo}>{abertas.size ? 'Fechar tudo' : 'Abrir tudo'}</button>
-        <label className="mb-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={porCanal} onChange={(e) => setPorCanal(e.target.checked)} /> Por canal</label>
+        {modo === 'mes' && <label className="mb-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={porCanal} onChange={(e) => setPorCanal(e.target.checked)} /> Por canal</label>}
         <label className="mb-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={zeradas} onChange={(e) => setZeradas(e.target.checked)} /> Contas zeradas</label>
       </div>
       <ErrorBox error={q.error} />
@@ -81,11 +109,11 @@ export function DreScreen() {
           <table className="table">
             <thead>
               <tr>
-                <th className="min-w-[300px]">{formatDay(d.from)} a {formatDay(d.to)}</th>
-                {colunas.map((c) => <th key={c.key} className="text-right">{c.label}</th>)}
-                {!porCanal && <th className="text-right" title={`Quanto representa da ${view === 'caixa' ? 'entrada de caixa' : 'receita líquida'}`}>% receita</th>}
-                {!porCanal && <th className="text-right" title="Quanto representa dentro do grupo de cima">% no grupo</th>}
-                {!porCanal && <th className="text-right">Período anterior</th>}
+                <th className={modo === 'ano' ? 'sticky left-0 z-10 min-w-[260px] bg-white' : 'min-w-[300px]'}>{modo === 'ano' ? `Ano de ${ano}` : `${formatDay(d.from)} a ${formatDay(d.to)}`}</th>
+                {colunas.map((c) => <th key={c.key} className={`text-right ${modo === 'ano' ? 'capitalize' : ''} ${modo === 'ano' && c.key === 'total' ? 'border-l border-slate-200' : ''}`}>{c.label}</th>)}
+                {!multi && <th className="text-right" title={`Quanto representa da ${view === 'caixa' ? 'entrada de caixa' : 'receita líquida'}`}>% receita</th>}
+                {!multi && <th className="text-right" title="Quanto representa dentro do grupo de cima">% no grupo</th>}
+                {!multi && <th className="text-right">Período anterior</th>}
               </tr>
             </thead>
             <tbody>
@@ -97,7 +125,7 @@ export function DreScreen() {
                 const ant = d.previous.values[l.key] ?? 0;
                 return (
                   <tr key={l.key} className={l.level === 0 ? 'bg-cream/70 font-semibold' : l.level === 1 ? 'font-medium' : l.level === 3 ? 'text-sm' : ''}>
-                    <td style={{ paddingLeft: `${[12, 12, 34, 58][l.level]}px` }} className={l.level >= 2 ? 'text-ink-soft' : ''}>
+                    <td style={{ paddingLeft: `${[12, 12, 34, 58][l.level]}px` }} className={`${l.level >= 2 ? 'text-ink-soft' : ''} ${modo === 'ano' ? `sticky left-0 z-10 whitespace-nowrap ${l.level === 0 ? 'bg-cream' : 'bg-white'}` : ''}`}>
                       {abre ? (
                         <button className="inline-flex items-center gap-1.5 text-left hover:text-brand" aria-expanded={abertas.has(l.key)} onClick={() => alternar(l.key)}>
                           <span className="inline-block w-3 text-xs text-ink-soft">{abertas.has(l.key) ? '▾' : '▸'}</span>
@@ -114,11 +142,11 @@ export function DreScreen() {
                     </td>
                     {colunas.map((c) => {
                       const v = l.values[c.key] ?? 0;
-                      return <td key={c.key} className={`text-right tabular-nums ${l.level === 0 && v < 0 ? 'text-red-700' : ''}`}>{valor(v)}{porCanal && l.level === 0 && c.key !== 'total' && <div className="text-[11px] font-normal text-ink-soft">{pct(v, base[c.key] ?? 0)}</div>}</td>;
+                      return <td key={c.key} className={`text-right tabular-nums ${modo === 'ano' ? 'whitespace-nowrap text-sm' : ''} ${modo === 'ano' && c.key === 'total' ? 'border-l border-slate-200 font-medium' : ''} ${l.level === 0 && v < 0 ? 'text-red-700' : ''}`}>{valor(v)}{multi && l.level === 0 && c.key !== 'total' && <div className="text-[11px] font-normal text-ink-soft">{pct(v, base[c.key] ?? 0)}</div>}</td>;
                     })}
-                    {!porCanal && <td className="text-right tabular-nums text-ink-soft">{pct(total, base.total ?? 0)}</td>}
-                    {!porCanal && <td className="text-right tabular-nums text-ink-soft">{acima && l.level >= 2 ? pct(Math.abs(total), Math.abs(acima.values.total ?? 0)) : ''}</td>}
-                    {!porCanal && (
+                    {!multi && <td className="text-right tabular-nums text-ink-soft">{pct(total, base.total ?? 0)}</td>}
+                    {!multi && <td className="text-right tabular-nums text-ink-soft">{acima && l.level >= 2 ? pct(Math.abs(total), Math.abs(acima.values.total ?? 0)) : ''}</td>}
+                    {!multi && (
                       <td className="text-right tabular-nums text-ink-soft">
                         {valor(ant)}
                         {l.level < 2 && ant ? <span className="ml-1 text-xs">{varia(total, ant)}</span> : null}
@@ -134,7 +162,11 @@ export function DreScreen() {
       {d && (
         <ul className="list-disc space-y-1 pl-5 text-xs text-ink-soft">
           {d.notes.map((n) => <li key={n}>{n}</li>)}
-          <li>Período anterior: {formatDay(d.previous.from)} a {formatDay(d.previous.to)}. Linhas sublinhadas abrem os lançamentos. As contas vêm do Plano de contas.</li>
+          {modo === 'ano' ? (
+            <li>Cada coluna é um mês; embaixo dos resultados, o quanto representam da {view === 'caixa' ? 'entrada de caixa' : 'receita líquida'} do mês. Previsões ficam de fora. Linhas sublinhadas abrem os lançamentos do ano.</li>
+          ) : (
+            <li>Período anterior: {formatDay(d.previous.from)} a {formatDay(d.previous.to)}. Linhas sublinhadas abrem os lançamentos. As contas vêm do Plano de contas.</li>
+          )}
         </ul>
       )}
       {conta && d && <Lancamentos conta={conta} dre={d} onClose={() => setConta(null)} />}

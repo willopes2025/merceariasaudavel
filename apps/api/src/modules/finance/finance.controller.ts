@@ -12,6 +12,8 @@ import {
   type FinancialAccountInput,
   cashflowQuery,
   dreQuery,
+  dreYearQuery,
+  type DreYearQuery,
   financeConfigSchema,
   paymentFeesSchema,
   paymentMethodCreateSchema,
@@ -216,6 +218,12 @@ export class FinanceController {
   }
 
   // ───────────── DRE e fluxo de caixa ─────────────
+
+  @Get('reports/dre/year')
+  @RequiresPermission(PERMISSIONS.financeView)
+  dreYear(@Ctx() ctx: RequestContext, @Query(new ZodValidationPipe(dreYearQuery)) q: DreYearQuery) {
+    return this.dreService.dreYear(ctx, q);
+  }
 
   @Get('reports/dre')
   @RequiresPermission(PERMISSIONS.financeView)

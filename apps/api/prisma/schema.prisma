@@ -1134,6 +1134,7 @@ model Partner {
   name                String
   /// nutricionista | personal | influenciador | outro
   kind                String   @default("nutricionista")
+  specialty           String?
   document            String?
   phone               String?
   email               String?

@@ -68,6 +68,9 @@ await check('parceiro: cadastro, código único e validação', async () => {
   assert.match(partner.path, /^\/parceiro\/[a-f0-9]{32}$/);
   assert.equal(code(await call('/partners', { token: owner, method: 'POST', body: { name: 'Outra', code: CODE, commissionPct: 5 } })), 'PARTNER_CODE_TAKEN');
   assert.equal((await call('/partners', { token: owner, method: 'POST', body: { name: 'Ruim', code: 'a b', commissionPct: 5 } })).status, 400);
+  const box = ok(await call('/partners', { token: owner, method: 'POST', body: { name: 'Box Fit', kind: 'academia', specialty: 'Crossfit', code: `BOX${tag}`.slice(0, 20).toUpperCase(), commissionPct: 5 } }), 201);
+  assert.equal(box.kind, 'academia');
+  assert.equal(box.specialty, 'Crossfit');
 });
 
 await check('cadastro pelo link de indicação liga a cliente ao parceiro', async () => {

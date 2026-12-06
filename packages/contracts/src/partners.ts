@@ -11,14 +11,33 @@ import type { ShopProduct } from './shop';
  * Kits: produtos montados para um objetivo (ou receitados por um parceiro).
  */
 
-export const PARTNER_KINDS = { nutricionista: 'Nutricionista', personal: 'Personal trainer', influenciador: 'Influenciador(a)', outro: 'Outro' } as const;
+export const PARTNER_KINDS = {
+  nutricionista: 'Nutricionista',
+  nutrologo: 'Nutrólogo(a)',
+  medico: 'Médico(a)',
+  personal: 'Personal / educador(a) físico',
+  fisioterapeuta: 'Fisioterapeuta',
+  esteticista: 'Esteticista',
+  psicologo: 'Psicólogo(a)',
+  academia: 'Academia / estúdio',
+  influenciador: 'Influenciador(a)',
+  cliente: 'Cliente indicador(a)',
+  outro: 'Outro profissional',
+} as const;
 export type PartnerKind = keyof typeof PARTNER_KINDS;
 
 const pct = (msg: string) => z.preprocess((v) => (v === '' || v == null ? null : parseNumber(v)), z.number({ invalid_type_error: msg }).min(0).max(100, 'No máximo 100%').nullable());
 
 export const partnerSchema = z.object({
   name: z.string().trim().min(2, 'Informe o nome').max(120),
-  kind: z.enum(['nutricionista', 'personal', 'influenciador', 'outro']).default('nutricionista'),
+  kind: z.enum(Object.keys(PARTNER_KINDS) as [PartnerKind, ...PartnerKind[]]).default('nutricionista'),
+  /** Profissão ou especialidade escrita (ex.: "Nutricionista esportiva", "Crossfit Box"). */
+  specialty: z
+    .string()
+    .trim()
+    .max(60)
+    .nullish()
+    .transform((v) => v || null),
   document: z
     .string()
     .nullish()
@@ -75,6 +94,7 @@ export interface Partner {
   id: string;
   name: string;
   kind: PartnerKind;
+  specialty: string | null;
   document: string | null;
   phone: string | null;
   email: string | null;

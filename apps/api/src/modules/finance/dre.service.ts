@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { SALE_CHANNELS, addDays, todayBR, type Cashflow, type CashflowQuery, type Dre, type DreEntry, type DreGroup, type DreLine, type DreQuery, type DreView } from '@mercearia/contracts';
+import { SALE_CHANNELS, addDays, todayBR, type Cashflow, type CashflowQuery, type Dre, type DreEntry, type DreGroup, type DreLine, type DreQuery, type DreView, type DreYear, type DreYearQuery, MESES_CURTOS } from '@mercearia/contracts';
 import { ForbiddenError, NotFoundError } from '../../common/errors/domain-error';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { canUseStore, type RequestContext } from '../../common/tenancy/request-context';
@@ -106,6 +106,34 @@ export class DreService {
     const previous: Valores = {};
     for (const l of ant.lines) previous[l.key] = l.values.total ?? 0;
     return { from: q.from, to: q.to, view: q.view, columns: atual.columns, lines: atual.lines, previous: { from: pDe, to: pAte, values: previous }, notes: atual.notes };
+  }
+
+  /** O ano inteiro, mês a mês: a árvore vem do ano (tem todas as contas) e cada mês preenche a sua coluna. */
+  async dreYear(ctx: RequestContext, q: DreYearQuery): Promise<DreYear> {
+    await this.receivables.sync(ctx.tenantId);
+    const lojas = this.lojas(ctx, q.storeId);
+    const contas = (await this.prisma.chartAccount.findMany({ where: { tenantId: ctx.tenantId }, select: { id: true, code: true, name: true, dreLine: true, cashOnly: true } })).sort((a, b) => cmpCode(a.code, b.code));
+    const montar = (de: string, ate: string) => (q.view === 'caixa' ? this.caixa(ctx.tenantId, lojas, de, ate, contas) : this.competencia(ctx.tenantId, lojas, de, ate, contas));
+    const from = `${q.year}-01-01`;
+    const to = `${q.year}-12-31`;
+    const ano = await montar(from, to);
+    const meses = MESES_CURTOS.map((label, i) => {
+      const mm = String(i + 1).padStart(2, '0');
+      const fim = new Date(Date.UTC(q.year, i + 1, 0)).toISOString().slice(0, 10);
+      return { key: `${q.year}-${mm}`, label, from: `${q.year}-${mm}-01`, to: fim };
+    });
+    const porMes: Array<Map<string, number>> = [];
+    for (const m of meses) {
+      const r = await montar(m.from, m.to);
+      porMes.push(new Map(r.lines.map((l) => [l.key, l.values.total ?? 0])));
+    }
+    const lines: DreLine[] = ano.lines.map((l) => {
+      const values: Record<string, number> = {};
+      meses.forEach((m, i) => (values[m.key] = porMes[i]!.get(l.key) ?? 0));
+      values.total = l.values.total ?? 0;
+      return { ...l, values };
+    });
+    return { year: q.year, view: q.view, from, to, columns: [...meses.map(({ key, label }) => ({ key, label })), { key: 'total', label: 'Ano' }], lines, notes: ano.notes };
   }
 
   private colunas(canais: string[]) {

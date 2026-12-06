@@ -40,7 +40,8 @@ export function PartnersScreen() {
   const [closing, setClosing] = useState<Partner | null>(null);
   const refresh = () => client.invalidateQueries({ queryKey: ['partners'] });
   const rotate = useMutation({ mutationFn: (id: string) => api(`/partners/${id}/rotate`, { method: 'POST' }), onSuccess: refresh });
-  const rows = list.data ?? [];
+  const [tipo, setTipo] = useState<PartnerKind | ''>('');
+  const rows = (list.data ?? []).filter((p) => !tipo || p.kind === tipo);
   const totals = rows.reduce((t, p) => ({ sales: t.sales + p.stats.sales, revenue: t.revenue + p.stats.revenue, commission: t.commission + p.stats.commission }), { sales: 0, revenue: 0, commission: 0 });
   const isCurrent = month === months[0];
   const url = (p: Partner) => `${window.location.origin}${p.path}`;
@@ -48,7 +49,7 @@ export function PartnersScreen() {
     <div className="space-y-4">
       <PageHeader
         title="Parceiros"
-        subtitle="Nutricionistas, personais e influenciadores: cada um tem um código. A cliente ganha desconto, o parceiro ganha comissão de tudo que ela comprar."
+        subtitle="Nutricionistas, médicos, personais, academias, influenciadores e outros profissionais: cada um tem um código. A cliente ganha desconto, o parceiro ganha comissão de tudo que ela comprar."
         action={
           <button className="btn-primary" onClick={() => setEditing('new')}>
             Novo parceiro
@@ -56,6 +57,12 @@ export function PartnersScreen() {
         }
       />
       <div className="flex flex-wrap items-center gap-3">
+        <select className="input w-auto" value={tipo} onChange={(e) => setTipo(e.target.value as PartnerKind | '')} aria-label="Tipo de parceiro">
+          <option value="">Todos os tipos</option>
+          {Object.entries(PARTNER_KINDS).map(([k, v]) => (
+            <option key={k} value={k}>{v}</option>
+          ))}
+        </select>
         <select className="input w-auto" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Mês">
           {months.map((m) => (
             <option key={m} value={m}>
@@ -93,7 +100,7 @@ export function PartnersScreen() {
                   <td>
                     <p className="font-medium">{p.name}</p>
                     <p className="text-xs text-ink-soft">
-                      {PARTNER_KINDS[p.kind]}
+                      {p.specialty || PARTNER_KINDS[p.kind]}
                       {p.phone && ` · ${formatPhone(p.phone)}`}
                     </p>
                   </td>
@@ -154,6 +161,7 @@ function PartnerDrawer({ partner, onClose, onSaved }: { partner: Partner | null;
   const [f, setF] = useState({
     name: partner?.name ?? '',
     kind: (partner?.kind ?? 'nutricionista') as PartnerKind,
+    specialty: partner?.specialty ?? '',
     document: partner?.document ?? '',
     phone: partner?.phone ? formatPhone(partner.phone) : '',
     email: partner?.email ?? '',
@@ -181,6 +189,9 @@ function PartnerDrawer({ partner, onClose, onSaved }: { partner: Partner | null;
                 </option>
               ))}
             </select>
+          </Field>
+          <Field label="Especialidade (opcional)" hint={f.kind === 'outro' ? 'Qual a profissão? Ex.: Fonoaudióloga' : 'Ex.: Nutrição esportiva, Pilates'}>
+            <input className="input" maxLength={60} value={f.specialty} onChange={(e) => set('specialty', e.target.value)} />
           </Field>
           <Field label="Código" hint="A cliente digita no caixa ou no app. Ex.: NUTRIANA">
             <input className="input font-mono uppercase" value={f.code} onChange={(e) => set('code', e.target.value.toUpperCase())} />

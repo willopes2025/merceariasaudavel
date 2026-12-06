@@ -96,6 +96,22 @@ await check('DRE em árvore: a conta aparece dentro do subgrupo, com os lançame
   assert.ok(Math.abs(soma - res('resultado')) < 0.02, 'o resultado fecha com os grupos');
 });
 
+await check('DRE do ano mês a mês: 12 colunas e os meses somam o ano', async () => {
+  const ano = Number(hoje.slice(0, 4));
+  for (const view of ['competencia', 'caixa']) {
+    const d = ok(await call(`/reports/dre/year?view=${view}&year=${ano}`, { token: owner }));
+    assert.equal(d.columns.length, 13);
+    assert.equal(d.columns.at(-1).key, 'total');
+    const linha = d.lines.find((l) => l.accountId === conta.id);
+    assert.ok(linha && linha.values[mes] >= 123.45, view);
+    for (const k of [view === 'caixa' ? 'entradas' : 'receita_bruta', 'despesas_operacionais', 'resultado']) {
+      const l = d.lines.find((x) => x.key === k);
+      const soma = d.columns.filter((c) => c.key !== 'total').reduce((s, c) => s + (l.values[c.key] ?? 0), 0);
+      assert.ok(Math.abs(soma - l.values.total) < 0.05, `${view} ${k}: ${soma} x ${l.values.total}`);
+    }
+  }
+});
+
 let func, escala;
 await check('funcionário com escala e PIN', async () => {
   escala = ok(await call('/hr/schedules', { token: owner, method: 'POST', body: { name: `Comercial ${tag}`, days: [null, ...Array(5).fill({ entrada: '08:00', saidaIntervalo: '12:00', voltaIntervalo: '13:00', saida: '17:00' }), null] } }), 201);

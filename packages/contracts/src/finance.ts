@@ -289,6 +289,11 @@ export const dreQuery = z
   .refine((r) => r.from <= r.to, { path: ['to'], message: 'A data final é antes da inicial' });
 export type DreQuery = z.infer<typeof dreQuery>;
 
+/** DRE do ano, uma coluna por mês (para comparar os meses). */
+export const dreYearQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100), view: z.enum(['competencia', 'caixa']).default('competencia'), storeId: z.string().uuid().optional() });
+export type DreYearQuery = z.infer<typeof dreYearQuery>;
+export const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'] as const;
+
 export interface DreLine {
   key: string;
   label: string;
@@ -481,6 +486,17 @@ export interface Dre {
   columns: Array<{ key: string; label: string }>;
   lines: DreLine[];
   previous: { from: string; to: string; values: Record<string, number> };
+  notes: string[];
+}
+
+/** Colunas: uma por mês (chave "AAAA-MM") e "total" do ano. */
+export interface DreYear {
+  year: number;
+  view: DreView;
+  from: string;
+  to: string;
+  columns: Array<{ key: string; label: string }>;
+  lines: DreLine[];
   notes: string[];
 }
 
