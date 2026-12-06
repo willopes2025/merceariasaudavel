@@ -36,6 +36,7 @@ export class SupportService {
     if (!r.ok) {
       const msg = String(j?.message ?? j?.mensagem ?? j?.error?.message ?? 'O Hub da Wide recusou o pedido.');
       if (r.status === 401) throw new ServiceUnavailableException('A ponte com o Hub da Wide não está ativa (chave não reconhecida). Fale com a Wide.');
+      if (r.status === 404 && /Cannot (GET|POST) \/v1\/ponte/.test(t)) throw new ServiceUnavailableException('O Hub da Wide ainda está sendo atualizado para receber chamados por aqui. Enquanto isso, fale com a Wide pelo WhatsApp.');
       if (r.status >= 500) throw new ServiceUnavailableException('O Hub da Wide está fora do ar agora. Tente de novo em instantes.');
       throw new BadRequestException(Array.isArray(msg) ? msg.join(' ') : msg);
     }
