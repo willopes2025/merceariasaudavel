@@ -52,7 +52,6 @@ const SuppliersScreen = screen(() => import('./screens/purchasing/PurchasingScre
 const PurchaseOrdersScreen = screen(() => import('./screens/purchasing/PurchasingScreens'), (m) => m.PurchaseOrdersScreen);
 const DeliveriesScreen = screen(() => import('./screens/delivery/DeliveryScreens'), (m) => m.DeliveriesScreen);
 const DeliverySettingsScreen = screen(() => import('./screens/delivery/DeliveryScreens'), (m) => m.DeliverySettingsScreen);
-const WhatsappScreen = screen(() => import('./screens/whatsapp/WhatsappScreen'), (m) => m.WhatsappScreen);
 const AssistantScreen = screen(() => import('./screens/assistant/AssistantScreen'), (m) => m.AssistantScreen);
 const PartnersScreen = screen(() => import('./screens/partners/PartnersScreens'), (m) => m.PartnersScreen);
 const KitsScreen = screen(() => import('./screens/partners/PartnersScreens'), (m) => m.KitsScreen);
@@ -194,7 +193,7 @@ export function App() {
             <Route path="recompra" element={<GrowthScreen />} />
             <Route path="campanhas" element={<CampaignsScreen />} />
             <Route path="assistente" element={<AssistantScreen />} />
-            <Route path="whatsapp" element={<WhatsappScreen />} />
+            <Route path="whatsapp" element={<ParaOFunil />} />
             <Route path="funil" element={<FunnelScreen />} />
             <Route path="funil/card/:id" element={<DealPage />} />
             <Route path="parceiros" element={<PartnersScreen />} />
@@ -252,4 +251,10 @@ export function App() {
       </BrowserRouter>
     </QueryClientProvider>
   );
+}
+
+/** A antiga tela "WhatsApp com IA" agora é a aba Conversas do Funil (links antigos, com ?c=, continuam valendo). */
+function ParaOFunil() {
+  const c = new URLSearchParams(window.location.search).get('c');
+  return <Navigate replace to={`/funil?aba=conversas${c ? `&c=${encodeURIComponent(c)}` : ''}`} />;
 }

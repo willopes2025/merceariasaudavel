@@ -65,8 +65,8 @@ export class AlertsService {
           this.prisma.waConversation.count({ where: { tenantId: t, status: 'aberta', needsHuman: true } }),
           this.prisma.waConversation.count({ where: { tenantId: t, status: 'aberta', unread: { gt: 0 }, aiEnabled: false } }),
         ]);
-        if (ajuda) out.push({ key: 'wa-ajuda', level: 'urgente', title: `${s(ajuda, 'conversa do WhatsApp pede uma pessoa', 'conversas do WhatsApp pedem uma pessoa')}`, detail: 'A IA não soube resolver e passou para a equipe.', path: '/whatsapp' });
-        if (espera) out.push({ key: 'wa-espera', level: 'atencao', title: `${s(espera, 'conversa esperando resposta', 'conversas esperando resposta')}`, detail: 'Clientes que escreveram e a IA está desligada na conversa.', path: '/whatsapp' });
+        if (ajuda) out.push({ key: 'wa-ajuda', level: 'urgente', title: `${s(ajuda, 'conversa do WhatsApp pede uma pessoa', 'conversas do WhatsApp pedem uma pessoa')}`, detail: 'A IA não soube resolver e passou para a equipe.', path: '/funil?aba=conversas' });
+        if (espera) out.push({ key: 'wa-espera', level: 'atencao', title: `${s(espera, 'conversa esperando resposta', 'conversas esperando resposta')}`, detail: 'Clientes que escreveram e a IA está desligada na conversa.', path: '/funil?aba=conversas' });
       });
     }
     if (pode(PERMISSIONS.fiscalView)) {

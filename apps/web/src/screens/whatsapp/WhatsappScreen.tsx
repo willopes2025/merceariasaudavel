@@ -151,7 +151,7 @@ export function Chat({ id, status, onApagada }: { id: string; status: Status; on
   const mudar = useMutation({ mutationFn: (d: Record<string, unknown>) => api(`/whatsapp/conversations/${id}`, { method: 'PATCH', json: d }), onSuccess: atualizar });
   const apagar = useMutation({
     mutationFn: (ignorar: boolean) => api(`/whatsapp/conversations/${id}?ignorar=${ignorar ? 1 : 0}`, { method: 'DELETE' }),
-    onSuccess: () => { window.history.replaceState(null, '', '/whatsapp'); onApagada?.(); void qc.invalidateQueries({ queryKey: ['wa'] }); },
+    onSuccess: () => { window.history.replaceState(null, '', '/funil?aba=conversas'); onApagada?.(); void qc.invalidateQueries({ queryKey: ['wa'] }); },
   });
   const pedirApagar = () => {
     if (!confirm('Apagar esta conversa do sistema? Ela some do atendimento (no celular continua).')) return;
