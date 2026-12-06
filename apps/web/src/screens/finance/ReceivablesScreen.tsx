@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ConfirmarPrevisao, EditarLancamento, ExcluirLancamento, Parcela, PrevisaoBadge, Repeticao, TipoLancamento } from './EntryDrawers';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PAYMENT_KINDS, RECEIVABLE_STATUS, formatMoney, todayBR, type FinancialAccount, type PaymentMethodFees, type Receivable, type ReceivablesSummary } from '@mercearia/contracts';
 import { api, can } from '../../lib/api';
@@ -6,6 +7,7 @@ import { Drawer, Empty, ErrorBox, Field, Loading, PageHeader } from '../../compo
 import { formatDay } from '../../components/format';
 import { Stat } from './PayablesScreen';
 
+const KINDS = { todos: 'Real e previsão', real: 'Só valor real', previsao: 'Só previsão' } as const;
 const FILTROS = { aberto: 'A receber', vencido: 'Atrasados', recebido: 'Recebidos', cancelado: 'Cancelados', todos: 'Todos' } as const;
 
 /** Contas a receber: o que as vendas no cartão e no app vão render (já sem taxa) e quando cai. */
@@ -39,12 +41,14 @@ function Lista() {
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [baixa, setBaixa] = useState<Receivable[] | null>(null);
   const [novo, setNovo] = useState(false);
+  const [kind, setKind] = useState<keyof typeof KINDS>('todos');
+  const [edit, setEdit] = useState<{ tipo: 'editar' | 'confirmar' | 'excluir'; r: Receivable } | null>(null);
   useEffect(() => {
     const t = setTimeout(() => setDebounced(busca.trim()), 300);
     return () => clearTimeout(t);
   }, [busca]);
-  useEffect(() => setSel(new Set()), [status, debounced]);
-  const params = new URLSearchParams({ status });
+  useEffect(() => setSel(new Set()), [status, debounced, kind]);
+  const params = new URLSearchParams({ status, kind });
   if (debounced) params.set('search', debounced);
   const resumo = useQuery({ queryKey: ['receber', 'resumo'], queryFn: () => api<ReceivablesSummary>('/receivables/summary') });
   const lista = useQuery({ queryKey: ['receber', 'lista', params.toString()], queryFn: () => api<Receivable[]>(`/receivables?${params}`) });
@@ -65,6 +69,9 @@ function Lista() {
           <Stat label="Atrasado (não caiu)" value={formatMoney(resumo.data.overdue)} alert={resumo.data.overdue > 0} />
         </div>
       )}
+      {resumo.data && resumo.data.forecast > 0 && (
+        <p className="text-sm text-amber-800">Previsões em aberto (fora dos totais acima): <b>{formatMoney(resumo.data.forecast)}</b></p>
+      )}
       {resumo.data && resumo.data.byMethod.length > 0 && (
         <div className="card flex flex-wrap gap-x-6 gap-y-2 px-4 py-3 text-sm">
           {resumo.data.byMethod.map((m) => (
@@ -81,6 +88,9 @@ function Lista() {
           {Object.entries(FILTROS).map(([k, v]) => (
             <option key={k} value={k}>{v}</option>
           ))}
+        </select>
+        <select className="input w-auto" value={kind} onChange={(e) => setKind(e.target.value as keyof typeof KINDS)} aria-label="Real ou previsão">
+          {Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
         <input className="input max-w-xs" placeholder="Buscar (ex.: Venda nº 120)" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar" />
         <span className="flex-1" />
@@ -118,10 +128,10 @@ function Lista() {
             </thead>
             <tbody>
               {itens.map((r) => (
-                <tr key={r.id} className={r.status === 'cancelado' ? 'opacity-60' : ''}>
+                <tr key={r.id} className={r.status === 'cancelado' ? 'opacity-60' : r.forecast ? 'bg-amber-50/40' : ''}>
                   {gestao && <td>{r.status === 'aberto' && <input type="checkbox" aria-label={`Marcar ${r.description}`} checked={sel.has(r.id)} onChange={(e) => setSel((s) => { const n = new Set(s); if (e.target.checked) n.add(r.id); else n.delete(r.id); return n; })} />}</td>}
                   <td>
-                    <div className="font-medium">{r.description}</div>
+                    <div className="font-medium">{r.description} <span className="inline-flex gap-1 align-middle">{r.forecast && <PrevisaoBadge />}<Parcela e={r} /></span></div>
                     <div className="text-xs text-ink-soft">{r.channel ?? (r.kind === 'avulso' ? 'Avulso' : '')}{r.note ? ` · ${r.note}` : ''}</div>
                   </td>
                   <td>{r.methodName ?? '—'}</td>
@@ -140,7 +150,10 @@ function Lista() {
                   <td className="whitespace-nowrap text-right">
                     {gestao && r.status === 'aberto' && <button className="text-sm text-brand hover:underline" onClick={() => setBaixa([r])}>Recebi</button>}
                     {gestao && r.status === 'recebido' && <button className="text-sm text-ink-soft hover:underline" onClick={() => acao.mutate({ id: r.id, a: 'reopen' })}>Desfazer</button>}
-                    {gestao && r.status === 'aberto' && r.kind === 'avulso' && <button className="ml-3 text-sm text-red-700 hover:underline" onClick={() => window.confirm('Cancelar este recebimento?') && acao.mutate({ id: r.id, a: 'cancel' })}>Cancelar</button>}
+                    {gestao && r.status === 'aberto' && r.forecast && <button className="ml-3 text-sm font-medium text-amber-700 hover:underline" onClick={() => setEdit({ tipo: 'confirmar', r })}>Confirmar real</button>}
+                    {gestao && r.status === 'aberto' && r.kind === 'avulso' && <button className="ml-3 text-sm text-ink-soft hover:underline" onClick={() => setEdit({ tipo: 'editar', r })}>Editar</button>}
+                    {gestao && r.status === 'aberto' && r.kind === 'avulso' && <button className="ml-3 text-sm text-ink-soft hover:underline" onClick={() => window.confirm('Cancelar este recebimento?') && acao.mutate({ id: r.id, a: 'cancel' })}>Cancelar</button>}
+                    {gestao && r.status !== 'recebido' && r.kind === 'avulso' && <button className="ml-3 text-sm text-red-700 hover:underline" onClick={() => setEdit({ tipo: 'excluir', r })}>Excluir</button>}
                   </td>
                 </tr>
               ))}
@@ -151,6 +164,9 @@ function Lista() {
       <p className="text-xs text-ink-soft">Formas sem “Conferir extrato” dão baixa sozinhas no dia previsto. Venda cancelada antes do dinheiro cair some daqui (venda e estorno se anulam).</p>
       {baixa && <Baixa itens={baixa} onClose={() => setBaixa(null)} onDone={() => { setBaixa(null); setSel(new Set()); atualizar(); }} />}
       {novo && <Novo onClose={() => setNovo(false)} onDone={() => { setNovo(false); atualizar(); }} />}
+      {edit?.tipo === 'editar' && <EditarLancamento base="/receivables" e={{ id: edit.r.id, description: edit.r.description, amount: edit.r.net, dueDate: edit.r.dueDate, forecast: edit.r.forecast, groupId: edit.r.groupId, installment: edit.r.installment, installments: edit.r.installments }} onClose={() => setEdit(null)} onDone={() => { setEdit(null); atualizar(); }} />}
+      {edit?.tipo === 'confirmar' && <ConfirmarPrevisao base="/receivables" e={{ id: edit.r.id, description: edit.r.description, amount: edit.r.net, dueDate: edit.r.dueDate, forecast: edit.r.forecast, groupId: edit.r.groupId, installment: edit.r.installment, installments: edit.r.installments }} onClose={() => setEdit(null)} onDone={() => { setEdit(null); atualizar(); }} />}
+      {edit?.tipo === 'excluir' && <ExcluirLancamento base="/receivables" e={{ id: edit.r.id, description: edit.r.description, amount: edit.r.net, dueDate: edit.r.dueDate, forecast: edit.r.forecast, groupId: edit.r.groupId, installment: edit.r.installment, installments: edit.r.installments }} onClose={() => setEdit(null)} onDone={() => { setEdit(null); atualizar(); }} />}
     </>
   );
 }
@@ -180,15 +196,17 @@ function Baixa({ itens, onClose, onDone }: { itens: Receivable[]; onClose: () =>
 }
 
 function Novo({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
-  const [f, setF] = useState({ description: '', amount: '', dueDate: todayBR(), note: '' });
+  const [f, setF] = useState({ description: '', amount: '', dueDate: todayBR(), note: '', repeat: '1', split: 'repetir' as 'repetir' | 'parcelar', forecast: false });
   const salvar = useMutation({ mutationFn: () => api('/receivables', { method: 'POST', json: { ...f, note: f.note || undefined } }), onSuccess: onDone });
   return (
     <Drawer title="Outro recebimento" onClose={onClose}>
       <div className="space-y-4">
         <p className="text-sm text-ink-soft">Para dinheiro que vai entrar e não é venda do caixa (ex.: reembolso, aluguel de espaço, bonificação de fornecedor).</p>
         <Field label="Descrição"><input className="input" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
+        <TipoLancamento forecast={f.forecast} onChange={(v) => setF({ ...f, forecast: v })} />
         <Field label="Valor"><input className="input" inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
         <Field label="Quando cai"><input className="input" type="date" value={f.dueDate} onChange={(e) => setF({ ...f, dueDate: e.target.value })} /></Field>
+        <Repeticao repeat={f.repeat} split={f.split} onChange={(r, s) => setF({ ...f, repeat: r, split: s })} />
         <Field label="Observação (opcional)"><input className="input" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
         <ErrorBox error={salvar.error} />
         <button className="btn-primary w-full" disabled={salvar.isPending || !f.description.trim() || !f.amount.trim()} onClick={() => salvar.mutate()}>Salvar</button>

@@ -16,8 +16,9 @@ export function CashflowScreen() {
   const [ate, setAte] = useState(addDays(hoje, 30));
   const [saldo, setSaldo] = useState(() => { try { return localStorage.getItem(SALDO) ?? ''; } catch { return ''; } });
   const [soMovimento, setSoMovimento] = useState(true);
+  const [previsoes, setPrevisoes] = useState(true);
   const abertura = saldo.trim() ? Number(saldo.replace(/\./g, '').replace(',', '.')) || 0 : null;
-  const q = useQuery({ queryKey: ['fluxo', de, ate, abertura], queryFn: () => api<Cashflow>(`/reports/cashflow?from=${de}&to=${ate}${abertura === null ? '' : `&opening=${abertura}`}`) });
+  const q = useQuery({ queryKey: ['fluxo', de, ate, abertura, previsoes], queryFn: () => api<Cashflow>(`/reports/cashflow?from=${de}&to=${ate}&previsoes=${previsoes ? 'sim' : 'nao'}${abertura === null ? '' : `&opening=${abertura}`}`) });
   const d = q.data;
   const menor = d?.days.reduce((m, x) => (x.balance < m.balance ? x : m), d.days[0]!);
   const maior = Math.max(1, ...(d?.days.map((x) => Math.max(x.inDone + x.inExpected, x.outDone + x.outExpected)) ?? [1]));
@@ -31,6 +32,7 @@ export function CashflowScreen() {
           <input className="input w-40" inputMode="decimal" placeholder="das contas" value={saldo} onChange={(e) => { setSaldo(e.target.value); try { localStorage.setItem(SALDO, e.target.value); } catch { /* sem armazenamento */ } }} />
         </Field>
         <label className="mb-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={soMovimento} onChange={(e) => setSoMovimento(e.target.checked)} /> Só dias com movimento</label>
+        <label className="mb-2 flex items-center gap-2 text-sm" title="Lançamentos marcados como previsão (valor estimado)"><input type="checkbox" checked={previsoes} onChange={(e) => setPrevisoes(e.target.checked)} /> Incluir previsões</label>
       </div>
       <ErrorBox error={q.error} />
       {q.isLoading ? <Loading /> : d && (
@@ -56,9 +58,9 @@ export function CashflowScreen() {
                   <tr key={x.date} className={x.date === hoje ? 'bg-brand-soft/60' : x.date > hoje ? '' : 'text-ink-soft'}>
                     <td className="whitespace-nowrap">{formatDay(x.date)} <span className="text-xs text-ink-soft">{DIA[new Date(`${x.date}T12:00:00Z`).getUTCDay()]}{x.date === hoje ? ' · hoje' : ''}</span></td>
                     <td className="text-right">{x.inDone ? formatMoney(x.inDone) : ''}</td>
-                    <td className="text-right text-emerald-700">{x.inExpected ? formatMoney(x.inExpected) : ''}</td>
+                    <td className="text-right text-emerald-700">{x.inExpected ? formatMoney(x.inExpected) : ''}{x.inForecast ? <div className="text-xs italic text-amber-700">≈ {formatMoney(x.inForecast)} previsão</div> : null}</td>
                     <td className="text-right">{x.outDone ? `− ${formatMoney(x.outDone)}` : ''}</td>
-                    <td className="text-right text-red-700">{x.outExpected ? `− ${formatMoney(x.outExpected)}` : ''}</td>
+                    <td className="text-right text-red-700">{x.outExpected ? `− ${formatMoney(x.outExpected)}` : ''}{x.outForecast ? <div className="text-xs italic text-amber-700">≈ {formatMoney(x.outForecast)} previsão</div> : null}</td>
                     <td>
                       <div className="flex h-3 flex-col justify-center gap-0.5" aria-hidden="true">
                         <div className="h-1 rounded bg-emerald-500" style={{ width: `${((x.inDone + x.inExpected) / maior) * 100}%` }} />

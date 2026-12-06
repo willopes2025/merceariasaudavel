@@ -717,8 +717,15 @@ model Payable {
   /// Conta financeira de onde saiu o pagamento.
   accountId      String?   @map("account_id")
   document       String?
+  /// Previsão (valor estimado): vira real ao confirmar ou ao pagar. Fica fora do DRE.
+  forecast       Boolean   @default(false)
+  /// Parcelas do mesmo lançamento (repetição mensal ou valor parcelado).
+  groupId        String?   @map("group_id")
+  installment    Int?
+  installments   Int?
 
   @@index([tenantId, status, dueDate])
+  @@index([groupId], map: "payable_group_idx")
   @@map("payable")
 }
 
@@ -1527,9 +1534,15 @@ model Receivable {
   createdAt      DateTime  @default(now()) @map("created_at")
   chartAccountId String?   @map("chart_account_id")
   accountId      String?   @map("account_id")
+  /// Previsão (avulso estimado): vira real ao confirmar ou ao receber. Fica fora do DRE.
+  forecast       Boolean   @default(false)
+  groupId        String?   @map("group_id")
+  installment    Int?
+  installments   Int?
 
   @@index([tenantId, dueDate])
   @@index([tenantId, saleDate])
+  @@index([groupId], map: "receivable_group_idx")
   @@map("receivable")
 }
 

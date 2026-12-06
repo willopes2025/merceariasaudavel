@@ -120,11 +120,11 @@ export class DreService {
     const pagar =
       view === 'caixa'
         ? await this.prisma.$queryRaw<Array<{ id: string | null; v: Prisma.Decimal }>>`SELECT p.chart_account_id AS id, SUM(p.amount) AS v FROM payable p WHERE p.tenant_id = ${tenantId} AND p.status = 'paid' AND p.paid_date BETWEEN ${de} AND ${ate} ${lojaP} GROUP BY 1`
-        : await this.prisma.$queryRaw<Array<{ id: string | null; v: Prisma.Decimal }>>`SELECT p.chart_account_id AS id, SUM(p.amount) AS v FROM payable p WHERE p.tenant_id = ${tenantId} AND p.status <> 'canceled' AND COALESCE(p.competence, p.due_date) BETWEEN ${de} AND ${ate} ${lojaP} GROUP BY 1`;
+        : await this.prisma.$queryRaw<Array<{ id: string | null; v: Prisma.Decimal }>>`SELECT p.chart_account_id AS id, SUM(p.amount) AS v FROM payable p WHERE p.tenant_id = ${tenantId} AND p.status <> 'canceled' AND NOT p.forecast AND COALESCE(p.competence, p.due_date) BETWEEN ${de} AND ${ate} ${lojaP} GROUP BY 1`;
     const receber =
       view === 'caixa'
         ? await this.prisma.$queryRaw<Array<{ id: string | null; v: Prisma.Decimal }>>`SELECT r.chart_account_id AS id, SUM(r.received_amount) AS v FROM receivable r WHERE r.tenant_id = ${tenantId} AND r.kind = 'avulso' AND r.status = 'recebido' AND r.received_date BETWEEN ${de} AND ${ate} ${lojaR} GROUP BY 1`
-        : await this.prisma.$queryRaw<Array<{ id: string | null; v: Prisma.Decimal }>>`SELECT r.chart_account_id AS id, SUM(r.net) AS v FROM receivable r WHERE r.tenant_id = ${tenantId} AND r.kind = 'avulso' AND r.status <> 'cancelado' AND r.due_date BETWEEN ${de} AND ${ate} ${lojaR} GROUP BY 1`;
+        : await this.prisma.$queryRaw<Array<{ id: string | null; v: Prisma.Decimal }>>`SELECT r.chart_account_id AS id, SUM(r.net) AS v FROM receivable r WHERE r.tenant_id = ${tenantId} AND r.kind = 'avulso' AND r.status <> 'cancelado' AND NOT r.forecast AND r.due_date BETWEEN ${de} AND ${ate} ${lojaR} GROUP BY 1`;
     return { pagar: new Map(pagar.map((x) => [x.id ?? '', num(x.v)])), receber: new Map(receber.map((x) => [x.id ?? '', num(x.v)])) };
   }
 
@@ -341,12 +341,12 @@ export class DreService {
     const lojas = ctx.storeIds.length ? { OR: [{ storeId: null }, { storeId: { in: ctx.storeIds } }] } : {};
     const [pagar, receber] = await Promise.all([
       this.prisma.payable.findMany({
-        where: { tenantId: ctx.tenantId, chartAccountId: accountId, ...lojas, ...(view === 'caixa' ? { status: 'paid', paidDate: { gte: de, lte: ate } } : { status: { not: 'canceled' }, competence: { gte: de, lte: ate } }) },
+        where: { tenantId: ctx.tenantId, chartAccountId: accountId, ...lojas, ...(view === 'caixa' ? { status: 'paid', paidDate: { gte: de, lte: ate } } : { status: { not: 'canceled' }, forecast: false, competence: { gte: de, lte: ate } }) },
         orderBy: view === 'caixa' ? { paidDate: 'asc' } : { competence: 'asc' },
         take: 500,
       }),
       this.prisma.receivable.findMany({
-        where: { tenantId: ctx.tenantId, chartAccountId: accountId, kind: 'avulso', ...lojas, ...(view === 'caixa' ? { status: 'recebido', receivedDate: { gte: de, lte: ate } } : { status: { not: 'cancelado' }, dueDate: { gte: de, lte: ate } }) },
+        where: { tenantId: ctx.tenantId, chartAccountId: accountId, kind: 'avulso', ...lojas, ...(view === 'caixa' ? { status: 'recebido', receivedDate: { gte: de, lte: ate } } : { status: { not: 'cancelado' }, forecast: false, dueDate: { gte: de, lte: ate } }) },
         take: 500,
       }),
     ]);
@@ -366,17 +366,21 @@ export class DreService {
     const lojaConta = ctx.storeIds.length ? Prisma.sql`AND (p.store_id IS NULL OR p.store_id IN (${Prisma.join(ctx.storeIds)}))` : Prisma.empty;
     const de = asDate(q.from);
     const ate = asDate(q.to);
-    const [recebido, previsto, pago, aPagar, atrasados] = await Promise.all([
+    // Previsões entram separadas (e só se pedir): o saldo projetado com e sem elas.
+    const comPrev = q.previsoes === 'sim' ? Prisma.empty : Prisma.sql`AND NOT forecast`;
+    const [recebido, previsto, pago, aPagar, atrasados, prevRec, prevPag] = await Promise.all([
       this.prisma.$queryRaw<Array<{ d: Date; v: Prisma.Decimal }>>`SELECT received_date AS d, SUM(received_amount) AS v FROM receivable r WHERE tenant_id = ${t} AND status = 'recebido' AND received_date BETWEEN ${de} AND ${ate} ${lojaRec} GROUP BY 1`,
-      this.prisma.$queryRaw<Array<{ d: Date; v: Prisma.Decimal }>>`SELECT due_date AS d, SUM(net) AS v FROM receivable r WHERE tenant_id = ${t} AND status = 'aberto' AND due_date BETWEEN ${de} AND ${ate} AND due_date >= ${asDate(hoje)} ${lojaRec} GROUP BY 1`,
+      this.prisma.$queryRaw<Array<{ d: Date; v: Prisma.Decimal }>>`SELECT due_date AS d, SUM(net) AS v FROM receivable r WHERE tenant_id = ${t} AND status = 'aberto' ${comPrev} AND due_date BETWEEN ${de} AND ${ate} AND due_date >= ${asDate(hoje)} ${lojaRec} GROUP BY 1`,
       this.prisma.$queryRaw<Array<{ d: Date; v: Prisma.Decimal }>>`SELECT paid_date AS d, SUM(amount) AS v FROM payable p WHERE tenant_id = ${t} AND status = 'paid' AND paid_date BETWEEN ${de} AND ${ate} ${lojaConta} GROUP BY 1`,
-      this.prisma.$queryRaw<Array<{ d: Date; v: Prisma.Decimal }>>`SELECT due_date AS d, SUM(amount) AS v FROM payable p WHERE tenant_id = ${t} AND status = 'open' AND due_date BETWEEN ${de} AND ${ate} AND due_date >= ${asDate(hoje)} ${lojaConta} GROUP BY 1`,
+      this.prisma.$queryRaw<Array<{ d: Date; v: Prisma.Decimal }>>`SELECT due_date AS d, SUM(amount) AS v FROM payable p WHERE tenant_id = ${t} AND status = 'open' ${comPrev} AND due_date BETWEEN ${de} AND ${ate} AND due_date >= ${asDate(hoje)} ${lojaConta} GROUP BY 1`,
       this.prisma.$queryRaw<Array<{ rec: Prisma.Decimal | null; pag: Prisma.Decimal | null }>>`
-        SELECT (SELECT SUM(net) FROM receivable r WHERE tenant_id = ${t} AND status = 'aberto' AND due_date < ${asDate(hoje)} ${lojaRec}) AS rec,
-               (SELECT SUM(amount) FROM payable p WHERE tenant_id = ${t} AND status = 'open' AND due_date < ${asDate(hoje)} ${lojaConta}) AS pag`,
+        SELECT (SELECT SUM(net) FROM receivable r WHERE tenant_id = ${t} AND status = 'aberto' AND NOT forecast AND due_date < ${asDate(hoje)} ${lojaRec}) AS rec,
+               (SELECT SUM(amount) FROM payable p WHERE tenant_id = ${t} AND status = 'open' AND NOT forecast AND due_date < ${asDate(hoje)} ${lojaConta}) AS pag`,
+      this.prisma.$queryRaw<Array<{ d: Date; v: Prisma.Decimal }>>`SELECT due_date AS d, SUM(net) AS v FROM receivable r WHERE tenant_id = ${t} AND status = 'aberto' AND forecast AND due_date BETWEEN ${de} AND ${ate} AND due_date >= ${asDate(hoje)} ${lojaRec} GROUP BY 1`,
+      this.prisma.$queryRaw<Array<{ d: Date; v: Prisma.Decimal }>>`SELECT due_date AS d, SUM(amount) AS v FROM payable p WHERE tenant_id = ${t} AND status = 'open' AND forecast AND due_date BETWEEN ${de} AND ${ate} AND due_date >= ${asDate(hoje)} ${lojaConta} GROUP BY 1`,
     ]);
     const mapa = (rows: Array<{ d: Date; v: Prisma.Decimal }>) => new Map(rows.map((r) => [r.d.toISOString().slice(0, 10), num(r.v)]));
-    const [mr, mp, mpg, map] = [mapa(recebido), mapa(previsto), mapa(pago), mapa(aPagar)];
+    const [mr, mp, mpg, map, mpr, mpp] = [mapa(recebido), mapa(previsto), mapa(pago), mapa(aPagar), mapa(prevRec), mapa(prevPag)];
     const days: Cashflow['days'] = [];
     const contas = q.opening === undefined ? await this.ledger.balanceAt(t, addDays(q.from, -1)) : null;
     const opening = q.opening ?? contas?.balance ?? 0;
@@ -392,7 +396,7 @@ export class DreService {
       saldo = r2(saldo + net);
       tin += inDone + inExpected;
       tout += outDone + outExpected;
-      days.push({ date: d, inDone, inExpected, outDone, outExpected, net, balance: saldo });
+      days.push({ date: d, inDone, inExpected, outDone, outExpected, inForecast: q.previsoes === 'sim' ? r2(mpr.get(d) ?? 0) : 0, outForecast: q.previsoes === 'sim' ? r2(mpp.get(d) ?? 0) : 0, net, balance: saldo });
     }
     return { from: q.from, to: q.to, opening, openingFromAccounts: q.opening === undefined && !!contas?.accounts, days, totals: { in: r2(tin), out: r2(tout), net: r2(tin - tout) }, overdue: { receivables: num(atrasados[0]?.rec), payables: num(atrasados[0]?.pag) } };
   }

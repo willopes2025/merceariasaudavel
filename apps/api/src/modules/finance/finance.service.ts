@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import {
   CATEGORY_TO_CHART,
@@ -6,6 +7,10 @@ import {
   addDays,
   monthlyDueDates,
   normalizeText,
+  splitAmount,
+  type EntryEditInput,
+  type ForecastConfirmInput,
+  type InstallmentScope,
   todayBR,
   type Page,
   type Payable,
@@ -45,14 +50,16 @@ export class FinanceService {
     const where: Prisma.PayableWhereInput = { AND: [scope] };
     if (q.status === 'overdue') Object.assign(where, { status: 'open', dueDate: { lt: today } });
     else if (q.status !== 'all') where.status = q.status;
+    if (q.kind !== 'todos') where.forecast = q.kind === 'previsao';
     const words = q.q ? normalizeText(q.q).split(' ').filter(Boolean) : [];
     if (words.length) (where.AND as Prisma.PayableWhereInput[]).push(...words.map((w) => ({ searchText: { contains: w } })));
-    const [total, rows, open, overdue, next] = await Promise.all([
+    const [total, rows, open, overdue, next, previsto] = await Promise.all([
       this.prisma.payable.count({ where }),
       this.prisma.payable.findMany({ where, orderBy: q.status === 'paid' ? { paidDate: 'desc' } : { dueDate: 'asc' }, skip: (q.page - 1) * q.pageSize, take: q.pageSize }),
-      this.prisma.payable.aggregate({ where: { AND: [scope], status: 'open' }, _sum: { amount: true } }),
-      this.prisma.payable.aggregate({ where: { AND: [scope], status: 'open', dueDate: { lt: today } }, _sum: { amount: true } }),
-      this.prisma.payable.aggregate({ where: { AND: [scope], status: 'open', dueDate: { gte: today, lte: asDate(addDays(todayBR(), 7)) } }, _sum: { amount: true } }),
+      this.prisma.payable.aggregate({ where: { AND: [scope], status: 'open', forecast: false }, _sum: { amount: true } }),
+      this.prisma.payable.aggregate({ where: { AND: [scope], status: 'open', forecast: false, dueDate: { lt: today } }, _sum: { amount: true } }),
+      this.prisma.payable.aggregate({ where: { AND: [scope], status: 'open', forecast: false, dueDate: { gte: today, lte: asDate(addDays(todayBR(), 7)) } }, _sum: { amount: true } }),
+      this.prisma.payable.aggregate({ where: { AND: [scope], status: 'open', forecast: true }, _sum: { amount: true } }),
     ]);
     const stores = await this.storeNames(ctx);
     const nomes = await this.ledger.names(ctx.tenantId);
@@ -61,7 +68,7 @@ export class FinanceService {
       total,
       page: q.page,
       pageSize: q.pageSize,
-      summary: { openAmount: num(open._sum.amount), overdueAmount: num(overdue._sum.amount), next7Days: num(next._sum.amount) },
+      summary: { openAmount: num(open._sum.amount), forecastAmount: num(previsto._sum.amount), overdueAmount: num(overdue._sum.amount), next7Days: num(next._sum.amount) },
     };
   }
 
@@ -87,6 +94,8 @@ export class FinanceService {
     }
     const dates = monthlyDueDates(input.dueDate, input.repeat);
     const competencias = input.competence ? monthlyDueDates(input.competence, input.repeat) : dates;
+    const valores = input.split === 'parcelar' ? splitAmount(input.amount, input.repeat) : dates.map(() => input.amount);
+    const grupo = input.repeat > 1 ? randomUUID() : null;
     const created = await this.prisma.$transaction(async (tx) => {
       const out = [];
       for (const [i, due] of dates.entries()) {
@@ -104,8 +113,12 @@ export class FinanceService {
               employeeId: input.employeeId ?? null,
               competence: asDate(competencias[i] ?? due),
               document: input.document ?? null,
-              amount: input.amount,
+              amount: valores[i]!,
               dueDate: asDate(due),
+              forecast: input.forecast,
+              groupId: grupo,
+              installment: grupo ? i + 1 : null,
+              installments: grupo ? input.repeat : null,
               searchText: normalizeText([description, fornecedor, input.document].filter(Boolean).join(' ')),
               createdById: ctx.userId,
             },
@@ -114,7 +127,7 @@ export class FinanceService {
       }
       return out;
     });
-    await this.audit.record(ctx, 'payable.create', 'payable', created[0]!.id, { description: input.description, count: created.length });
+    await this.audit.record(ctx, 'payable.create', 'payable', created[0]!.id, { description: input.description, count: created.length, previsao: input.forecast, modo: input.split });
     const stores = await this.storeNames(ctx);
     const nomes = await this.ledger.names(ctx.tenantId);
     return created.map((r) => toPayable(r, stores, nomes));
@@ -124,7 +137,8 @@ export class FinanceService {
     if (paidDate > todayBR()) throw new DomainError('PAID_IN_FUTURE', 'A data do pagamento não pode ser no futuro.');
     if (accountId) await this.ledger.account(ctx.tenantId, accountId);
     await this.prisma.$transaction(async (tx) => {
-      const done = await tx.payable.updateMany({ where: { id, tenantId: ctx.tenantId, status: 'open' }, data: { status: 'paid', paidDate: asDate(paidDate), note: note ?? null, accountId: accountId ?? null } });
+      // Pagou: o que era previsão passa a ser real.
+      const done = await tx.payable.updateMany({ where: { id, tenantId: ctx.tenantId, status: 'open' }, data: { status: 'paid', forecast: false, paidDate: asDate(paidDate), note: note ?? null, accountId: accountId ?? null } });
       if (!done.count) throw await this.notOpen(ctx, id);
       const p = await tx.payable.findUniqueOrThrow({ where: { id } });
       await this.ledger.postPayable(tx, p, accountId ?? null, asDate(paidDate), ctx.userId);
@@ -160,6 +174,57 @@ export class FinanceService {
     if (!r.count) throw new NotFoundError('conta', id);
     await this.audit.record(ctx, 'payable.classify', 'payable', id, d);
     return this.getPayable(ctx, id);
+  }
+
+  /** As parcelas alcançadas: só esta, esta e as próximas, ou todas do lançamento. */
+  private async alvoParcelas(ctx: RequestContext, id: string, scope: InstallmentScope) {
+    const p = await this.prisma.payable.findFirst({ where: { id, tenantId: ctx.tenantId } });
+    if (!p) throw new NotFoundError('conta', id);
+    if (scope === 'uma' || !p.groupId) return { p, ids: [p.id] };
+    const irmas = await this.prisma.payable.findMany({
+      where: { tenantId: ctx.tenantId, groupId: p.groupId, ...(scope === 'proximas' ? { OR: [{ installment: { gte: p.installment ?? 0 } }, { id: p.id }] } : {}) },
+      select: { id: true },
+    });
+    return { p, ids: irmas.map((x) => x.id) };
+  }
+
+  /** Exclui de vez uma parcela, as próximas ou todas. As já pagas ficam (desfaça o pagamento antes). */
+  async deletePayable(ctx: RequestContext, id: string, scope: InstallmentScope) {
+    const { p, ids } = await this.alvoParcelas(ctx, id, scope);
+    const pagas = await this.prisma.payable.count({ where: { id: { in: ids }, status: 'paid' } });
+    if (scope === 'uma' && pagas) throw new ConflictError('PAYABLE_PAID', 'Esta conta já foi paga. Desfaça o pagamento antes de excluir.');
+    const r = await this.prisma.payable.deleteMany({ where: { id: { in: ids }, tenantId: ctx.tenantId, status: { not: 'paid' } } });
+    await this.audit.record(ctx, 'payable.delete', 'payable', id, { descricao: p.description, parcelas: r.count, escopo: scope, pagasMantidas: pagas });
+    return { deleted: r.count, keptPaid: pagas };
+  }
+
+  /** Edita valor, vencimento, descrição ou previsão (parcela, próximas ou todas em aberto). */
+  async editPayable(ctx: RequestContext, id: string, d: EntryEditInput): Promise<Payable> {
+    const { p, ids } = await this.alvoParcelas(ctx, id, d.scope);
+    const abertas = await this.prisma.payable.findMany({ where: { id: { in: ids }, status: 'open' } });
+    if (!abertas.length) throw new ConflictError('PAYABLE_STATE', 'Só dá para editar conta em aberto.');
+    const passo = d.dueDate ? diffDays(day(p.dueDate), d.dueDate) : 0;
+    await this.prisma.$transaction(async (tx) => {
+      for (const a of abertas) {
+        const base = d.description && a.installment && a.installments ? `${d.description} (${a.installment}/${a.installments})` : d.description;
+        await tx.payable.update({
+          where: { id: a.id },
+          data: {
+            ...(d.amount !== undefined ? { amount: d.amount } : {}),
+            ...(d.forecast !== undefined ? { forecast: d.forecast } : {}),
+            ...(passo ? { dueDate: asDate(addDays(day(a.dueDate), passo)) } : {}),
+            ...(base ? { description: base, searchText: normalizeText([base, a.supplier, a.document].filter(Boolean).join(' ')) } : {}),
+          },
+        });
+      }
+    });
+    await this.audit.record(ctx, 'payable.edit', 'payable', id, { ...d, parcelas: abertas.length });
+    return this.getPayable(ctx, id);
+  }
+
+  /** A previsão virou real: confirma, com o valor e a data de verdade se mudaram. */
+  async confirmPayable(ctx: RequestContext, id: string, d: ForecastConfirmInput): Promise<Payable> {
+    return this.editPayable(ctx, id, { ...d, forecast: false });
   }
 
   private async getPayable(ctx: RequestContext, id: string): Promise<Payable> {
@@ -273,5 +338,14 @@ function toPayable(r: Prisma.PayableGetPayload<object>, stores: Map<string, stri
     accountId: r.accountId,
     accountName: r.accountId ? (nomes?.accounts.get(r.accountId) ?? null) : null,
     document: r.document,
+    forecast: r.forecast,
+    groupId: r.groupId,
+    installment: r.installment,
+    installments: r.installments,
   };
+}
+
+/** Dias entre duas datas ISO (b − a). */
+function diffDays(a: string, b: string): number {
+  return Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
 }

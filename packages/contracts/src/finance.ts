@@ -38,9 +38,43 @@ export const payableSchema = z.object({
   amount: money,
   dueDate: isoDate,
   /** Repetir todo mês por N meses (1 = só esta). */
-  repeat: z.coerce.number().int().min(1).max(24).default(1),
+  repeat: z.coerce.number().int().min(1).max(60).default(1),
+  /** repetir: o mesmo valor todo mês; parcelar: o valor é o total, dividido em N parcelas. */
+  split: z.enum(['repetir', 'parcelar']).default('repetir'),
+  /** Previsão: valor estimado, para confirmar depois como real. */
+  forecast: z.boolean().default(false),
 });
 export type PayableInput = z.infer<typeof payableSchema>;
+
+/** Quais parcelas do lançamento: só esta, esta e as próximas, ou todas. */
+export const INSTALLMENT_SCOPES = { uma: 'Só esta parcela', proximas: 'Esta e as próximas', todas: 'Todas as parcelas' } as const;
+export type InstallmentScope = keyof typeof INSTALLMENT_SCOPES;
+export const installmentScopeQuery = z.object({ scope: z.enum(['uma', 'proximas', 'todas']).default('uma') });
+
+/** Confirmar a previsão como real (com o valor e a data de verdade, se mudaram). */
+export const forecastConfirmSchema = z.object({
+  amount: money.optional(),
+  dueDate: isoDate.optional(),
+  scope: z.enum(['uma', 'proximas', 'todas']).default('uma'),
+});
+export type ForecastConfirmInput = z.infer<typeof forecastConfirmSchema>;
+
+/** Editar o lançamento em aberto (valor, vencimento, descrição, previsão). */
+export const entryEditSchema = z.object({
+  description: z.string().trim().min(2).max(150).optional(),
+  amount: money.optional(),
+  dueDate: isoDate.optional(),
+  forecast: z.boolean().optional(),
+  scope: z.enum(['uma', 'proximas', 'todas']).default('uma'),
+});
+export type EntryEditInput = z.infer<typeof entryEditSchema>;
+
+/** Divide um total em N parcelas em centavos (a diferença do arredondamento vai na primeira). */
+export function splitAmount(total: number, n: number): number[] {
+  const cents = Math.round(total * 100);
+  const base = Math.floor(cents / n);
+  return Array.from({ length: n }, (_, i) => (i === 0 ? cents - base * (n - 1) : base) / 100);
+}
 
 export const payablePaySchema = z.object({
   paidDate: isoDate,
@@ -70,18 +104,27 @@ export interface Payable {
   accountId?: string | null;
   accountName?: string | null;
   document?: string | null;
+  forecast: boolean;
+  groupId: string | null;
+  installment: number | null;
+  installments: number | null;
 }
 
 export const payableListQuery = z.object({
   q: z.string().trim().max(80).optional(),
   status: z.enum(['open', 'overdue', 'paid', 'canceled', 'all']).default('open'),
+  /** real | previsao | todos */
+  kind: z.enum(['todos', 'real', 'previsao']).default('todos'),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(30),
 });
 export type PayableListQuery = z.infer<typeof payableListQuery>;
 
 export interface PayableSummary {
+  /** Em aberto e já confirmado (real). */
   openAmount: number;
+  /** Em aberto como previsão. */
+  forecastAmount: number;
   overdueAmount: number;
   next7Days: number;
 }
@@ -138,6 +181,10 @@ export interface Receivable {
   receivedDate: string | null;
   receivedAmount: number | null;
   note: string | null;
+  forecast: boolean;
+  groupId: string | null;
+  installment: number | null;
+  installments: number | null;
 }
 
 export interface ReceivablesSummary {
@@ -147,6 +194,8 @@ export interface ReceivablesSummary {
   overdue: number;
   open: number;
   feesMonth: number;
+  /** Previsões em aberto (fora dos totais acima). */
+  forecast: number;
   byMethod: Array<{ name: string; open: number; overdue: number; nextDate: string | null }>;
 }
 
@@ -156,6 +205,7 @@ export const receivableQuery = z.object({
   to: isoDate.optional(),
   methodId: z.string().uuid().optional(),
   search: z.string().max(60).optional(),
+  kind: z.enum(['todos', 'real', 'previsao']).default('todos'),
 });
 export type ReceivableQuery = z.infer<typeof receivableQuery>;
 
@@ -176,6 +226,9 @@ export const receivableManualSchema = z.object({
   dueDate: isoDate,
   note: z.string().trim().max(300).optional(),
   chartAccountId: z.string().uuid().nullish(),
+  repeat: z.coerce.number().int().min(1).max(60).default(1),
+  split: z.enum(['repetir', 'parcelar']).default('repetir'),
+  forecast: z.boolean().default(false),
 });
 export type ReceivableManualInput = z.infer<typeof receivableManualSchema>;
 
@@ -432,7 +485,7 @@ export interface Dre {
 }
 
 export const cashflowQuery = z
-  .object({ from: isoDate, to: isoDate, opening: z.coerce.number().min(-100_000_000).max(100_000_000).optional() })
+  .object({ from: isoDate, to: isoDate, opening: z.coerce.number().min(-100_000_000).max(100_000_000).optional(), previsoes: z.enum(['sim', 'nao']).default('sim') })
   .refine((r) => r.from <= r.to, { path: ['to'], message: 'A data final é antes da inicial' });
 export type CashflowQuery = z.infer<typeof cashflowQuery>;
 
@@ -442,6 +495,9 @@ export interface CashflowDay {
   inExpected: number;
   outDone: number;
   outExpected: number;
+  /** Parte do previsto que é só previsão (valor estimado). */
+  inForecast: number;
+  outForecast: number;
   net: number;
   balance: number;
 }

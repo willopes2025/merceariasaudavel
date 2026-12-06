@@ -28,13 +28,13 @@ export class AlertsService {
         const [r] = await this.prisma.$queryRaw<Array<{ atrasadas: bigint; v_atrasadas: Prisma.Decimal | null; hoje: bigint; v_hoje: Prisma.Decimal | null }>>`
           SELECT COUNT(*) FILTER (WHERE due_date < ${d(hoje)}) AS atrasadas, SUM(amount) FILTER (WHERE due_date < ${d(hoje)}) AS v_atrasadas,
                  COUNT(*) FILTER (WHERE due_date = ${d(hoje)}) AS hoje, SUM(amount) FILTER (WHERE due_date = ${d(hoje)}) AS v_hoje
-            FROM payable WHERE tenant_id = ${t} AND status = 'open' AND due_date <= ${d(hoje)}`;
+            FROM payable WHERE tenant_id = ${t} AND status = 'open' AND NOT forecast AND due_date <= ${d(hoje)}`;
         if (n(r?.atrasadas)) out.push({ key: 'pagar-atrasadas', level: 'urgente', title: `${s(n(r!.atrasadas), 'conta a pagar atrasada', 'contas a pagar atrasadas')}`, detail: `Somam ${formatMoney(Number(r!.v_atrasadas))}.`, path: '/pagar' });
         if (n(r?.hoje)) out.push({ key: 'pagar-hoje', level: 'atencao', title: `${s(n(r!.hoje), 'conta vence hoje', 'contas vencem hoje')}`, detail: `Somam ${formatMoney(Number(r!.v_hoje))}.`, path: '/pagar' });
       });
       add(async () => {
         const [r] = await this.prisma.$queryRaw<Array<{ q: bigint; v: Prisma.Decimal | null }>>`
-          SELECT COUNT(*) AS q, SUM(net) AS v FROM receivable WHERE tenant_id = ${t} AND status = 'aberto' AND due_date < ${d(addDays(hoje, -2))}`;
+          SELECT COUNT(*) AS q, SUM(net) AS v FROM receivable WHERE tenant_id = ${t} AND status = 'aberto' AND NOT forecast AND due_date < ${d(addDays(hoje, -2))}`;
         if (n(r?.q)) out.push({ key: 'receber-atrasados', level: 'atencao', title: `${s(n(r!.q), 'recebimento atrasado', 'recebimentos atrasados')}`, detail: `${formatMoney(Number(r!.v))} de cartão, Pix ou app já deviam ter caído. Confira e dê baixa.`, path: '/receber' });
       });
       add(async () => {

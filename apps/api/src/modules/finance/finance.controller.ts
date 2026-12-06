@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { entryEditSchema, forecastConfirmSchema, installmentScopeQuery, type EntryEditInput, type ForecastConfirmInput, type InstallmentScope } from '@mercearia/contracts';
 import {
   accountMoveSchema,
   chartAccountSchema,
@@ -154,6 +155,24 @@ export class FinanceController {
     return this.receivables.reopen(ctx, id);
   }
 
+  @Delete('receivables/:id')
+  @RequiresPermission(PERMISSIONS.financeManage)
+  deleteReceivable(@Ctx() ctx: RequestContext, @Param('id', uuid) id: string, @Query(new ZodValidationPipe(installmentScopeQuery)) q: { scope: InstallmentScope }) {
+    return this.receivables.deleteManual(ctx, id, q.scope);
+  }
+
+  @Put('receivables/:id')
+  @RequiresPermission(PERMISSIONS.financeManage)
+  editReceivable(@Ctx() ctx: RequestContext, @Param('id', uuid) id: string, @Body(new ZodValidationPipe(entryEditSchema)) d: EntryEditInput) {
+    return this.receivables.editManual(ctx, id, d);
+  }
+
+  @Post('receivables/:id/confirm')
+  @RequiresPermission(PERMISSIONS.financeManage)
+  confirmReceivable(@Ctx() ctx: RequestContext, @Param('id', uuid) id: string, @Body(new ZodValidationPipe(forecastConfirmSchema)) d: ForecastConfirmInput) {
+    return this.receivables.confirmManual(ctx, id, d);
+  }
+
   @Post('receivables/:id/cancel')
   @RequiresPermission(PERMISSIONS.financeManage)
   cancelReceivable(@Ctx() ctx: RequestContext, @Param('id', uuid) id: string) {
@@ -226,6 +245,25 @@ export class FinanceController {
   @RequiresPermission(PERMISSIONS.financeManage)
   pay(@Ctx() ctx: RequestContext, @Param('id', uuid) id: string, @Body(new ZodValidationPipe(payablePaySchema)) body: { paidDate: string; note?: string | null; accountId?: string | null }) {
     return this.finance.payPayable(ctx, id, body.paidDate, body.note, body.accountId);
+  }
+
+  /** Excluir de vez: ?scope=uma | proximas | todas (parcelas do mesmo lançamento). */
+  @Delete('payables/:id')
+  @RequiresPermission(PERMISSIONS.financeManage)
+  deletePayable(@Ctx() ctx: RequestContext, @Param('id', uuid) id: string, @Query(new ZodValidationPipe(installmentScopeQuery)) q: { scope: InstallmentScope }) {
+    return this.finance.deletePayable(ctx, id, q.scope);
+  }
+
+  @Put('payables/:id')
+  @RequiresPermission(PERMISSIONS.financeManage)
+  editPayable(@Ctx() ctx: RequestContext, @Param('id', uuid) id: string, @Body(new ZodValidationPipe(entryEditSchema)) d: EntryEditInput) {
+    return this.finance.editPayable(ctx, id, d);
+  }
+
+  @Post('payables/:id/confirm')
+  @RequiresPermission(PERMISSIONS.financeManage)
+  confirmPayable(@Ctx() ctx: RequestContext, @Param('id', uuid) id: string, @Body(new ZodValidationPipe(forecastConfirmSchema)) d: ForecastConfirmInput) {
+    return this.finance.confirmPayable(ctx, id, d);
   }
 
   @Post('payables/:id/cancel')

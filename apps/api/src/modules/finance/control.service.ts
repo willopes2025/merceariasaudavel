@@ -129,11 +129,11 @@ export class ControlService {
     } else {
       const descricao = a.description || l.memo || (v < 0 ? 'Saída no banco' : 'Entrada no banco');
       if (a.chartAccountId && v < 0) {
-        const [p] = await this.finance.createPayable(ctx, { description: descricao, category: 'outros', chartAccountId: a.chartAccountId, amount: -v, dueDate: data, competence: data, repeat: 1 });
+        const [p] = await this.finance.createPayable(ctx, { description: descricao, category: 'outros', chartAccountId: a.chartAccountId, amount: -v, dueDate: data, competence: data, repeat: 1, split: 'repetir', forecast: false });
         await this.finance.payPayable(ctx, p!.id, data, 'Lançada pela conciliação bancária', l.accountId);
         await ligar((await this.prisma.accountEntry.findFirstOrThrow({ where: { payableId: p!.id } })).id);
       } else if (a.chartAccountId) {
-        const r = await this.receivables.createManual(ctx, { description: descricao, amount: v, dueDate: data, chartAccountId: a.chartAccountId });
+        const r = await this.receivables.createManual(ctx, { description: descricao, amount: v, dueDate: data, chartAccountId: a.chartAccountId, repeat: 1, split: 'repetir', forecast: false });
         await this.receivables.settle(ctx, { ids: [r.id], receivedDate: data, accountId: l.accountId });
         await ligar((await this.prisma.accountEntry.findFirstOrThrow({ where: { receivableId: r.id } })).id);
       } else {
