@@ -60,7 +60,7 @@ export function WhatsappScreen() {
 function Atendimento({ status }: { status: Status }) {
   const [filtro, setFiltro] = useState('abertas');
   const [busca, setBusca] = useState('');
-  const [sel, setSel] = useState<string | null>(null);
+  const [sel, setSel] = useState<string | null>(() => new URLSearchParams(window.location.search).get('c'));
   const [nova, setNova] = useState(false);
   const lista = useQuery({ queryKey: ['wa', 'lista', filtro, busca], queryFn: () => api<Resumo[]>(`/whatsapp/conversations?filtro=${filtro}&busca=${encodeURIComponent(busca)}`), refetchInterval: 5000 });
   const atual = sel ?? lista.data?.[0]?.id ?? null;

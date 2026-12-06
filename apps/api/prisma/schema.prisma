@@ -30,6 +30,7 @@ model Tenant {
 
   stores         Store[]
   integrationSettings IntegrationSetting[]
+  funnels             Funnel[]
   users          AppUser[]
   roles          Role[]
   audit          AuditLog[]
@@ -1872,4 +1873,157 @@ model SetupItem {
 
   @@unique([tenantId, key])
   @@map("setup_item")
+}
+
+/// Funil do CRM (no modelo da Aritana). atendimento | clientes | parceiros andam sozinhos; outro = da equipe.
+model Funnel {
+  id        String   @id @default(uuid())
+  tenantId  String   @map("tenant_id")
+  name      String
+  kind      String   @default("outro")
+  position  Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id])
+  stages   FunnelStage[]
+  deals    Deal[]
+  triggers FunnelTrigger[]
+
+  @@index([tenantId, position], map: "funnel_tenant_idx")
+  @@map("funnel")
+}
+
+model FunnelStage {
+  id       String  @id @default(uuid())
+  tenantId String  @map("tenant_id")
+  funnelId String  @map("funnel_id")
+  name     String
+  color    String  @default("#8a9bb0")
+  position Int     @default(0)
+  /// aberta | ganho | perdido
+  outcome  String  @default("aberta")
+  /// Chave fixa das etapas que o sistema move sozinho (vazia nas criadas pela equipe).
+  key      String?
+
+  funnel   Funnel          @relation(fields: [funnelId], references: [id], onDelete: Cascade)
+  deals    Deal[]
+  triggers FunnelTrigger[]
+
+  @@index([funnelId, position], map: "funnel_stage_funnel_idx")
+  @@map("funnel_stage")
+}
+
+/// O card (negócio) no funil.
+model Deal {
+  id             String   @id @default(uuid())
+  tenantId       String   @map("tenant_id")
+  funnelId       String   @map("funnel_id")
+  stageId        String   @map("stage_id")
+  title          String
+  phone          String?
+  customerId     String?  @map("customer_id")
+  partnerId      String?  @map("partner_id")
+  conversationId String?  @map("conversation_id")
+  assignedTo     String?  @map("assigned_to")
+  value          Decimal  @default(0) @db.Decimal(12, 2)
+  /// aberto | ganho | perdido (segue a etapa)
+  status         String   @default("aberto")
+  lostReason     String?  @map("lost_reason")
+  source         String?
+  stageEnteredAt DateTime @default(now()) @map("stage_entered_at")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at")
+
+  funnel Funnel      @relation(fields: [funnelId], references: [id], onDelete: Cascade)
+  stage  FunnelStage @relation(fields: [stageId], references: [id])
+  events DealEvent[]
+  tasks  DealTask[]
+  runs   TriggerRun[]
+
+  @@index([funnelId, stageId], map: "deal_funnel_stage_idx")
+  @@index([tenantId, phone], map: "deal_tenant_phone_idx")
+  @@index([customerId], map: "deal_customer_idx")
+  @@index([partnerId], map: "deal_partner_idx")
+  @@map("deal")
+}
+
+/// Linha do tempo do card: notas, mudanças de etapa, o que o sistema e os gatilhos fizeram.
+model DealEvent {
+  id        String   @id @default(uuid())
+  tenantId  String   @map("tenant_id")
+  dealId    String   @map("deal_id")
+  /// nota | etapa | sistema | gatilho | tarefa
+  kind      String
+  text      String
+  userId    String?  @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  deal Deal @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  @@index([dealId, createdAt], map: "deal_event_deal_idx")
+  @@map("deal_event")
+}
+
+model DealTask {
+  id         String    @id @default(uuid())
+  tenantId   String    @map("tenant_id")
+  dealId     String    @map("deal_id")
+  title      String
+  dueAt      DateTime? @map("due_at")
+  assignedTo String?   @map("assigned_to")
+  doneAt     DateTime? @map("done_at")
+  createdBy  String?   @map("created_by")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  deal Deal @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, doneAt, dueAt], map: "deal_task_open_idx")
+  @@map("deal_task")
+}
+
+/// Automação: quando acontece X no funil/etapa, faz as ações em ordem (com esperas).
+model FunnelTrigger {
+  id        String   @id @default(uuid())
+  tenantId  String   @map("tenant_id")
+  funnelId  String   @map("funnel_id")
+  stageId   String?  @map("stage_id")
+  name      String
+  /// card_criado | entrou_etapa | sem_resposta
+  event     String
+  /// sem_resposta: horas sem a cliente responder.
+  hours     Int?
+  actions   Json     @default("[]")
+  active    Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  funnel Funnel       @relation(fields: [funnelId], references: [id], onDelete: Cascade)
+  stage  FunnelStage? @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  runs   TriggerRun[]
+
+  @@index([tenantId, event, active], map: "funnel_trigger_tenant_idx")
+  @@map("funnel_trigger")
+}
+
+/// Fila dos gatilhos: um card passando pelas ações de um gatilho, passo a passo.
+model TriggerRun {
+  id        String   @id @default(uuid())
+  tenantId  String   @map("tenant_id")
+  triggerId String   @map("trigger_id")
+  dealId    String   @map("deal_id")
+  /// Etapa em que o card estava quando começou (gatilho de etapa para se o card sair dela).
+  stageId   String?  @map("stage_id")
+  step      Int      @default(0)
+  runAt     DateTime @default(now()) @map("run_at")
+  /// pendente | feito | cancelado | erro
+  status    String   @default("pendente")
+  error     String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  trigger FunnelTrigger @relation(fields: [triggerId], references: [id], onDelete: Cascade)
+  deal    Deal          @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  @@index([status, runAt], map: "trigger_run_pending_idx")
+  @@index([triggerId, dealId, createdAt], map: "trigger_run_deal_idx")
+  @@map("trigger_run")
 }

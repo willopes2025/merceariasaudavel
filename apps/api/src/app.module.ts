@@ -38,6 +38,7 @@ import { IfoodModule } from './modules/ifood/ifood.module';
 import { TrafficModule } from './modules/traffic/traffic.module';
 import { SetupModule } from './modules/setup/setup.module';
 import { IntegrationsModule } from './modules/integrations/integrations.module';
+import { FunnelModule } from './modules/funnel/funnel.module';
 import { BroadcastModule } from './modules/broadcast/broadcast.module';
 
 /**
@@ -83,6 +84,7 @@ import { BroadcastModule } from './modules/broadcast/broadcast.module';
     TrafficModule,
     SetupModule,
     IntegrationsModule,
+    FunnelModule,
   ],
   controllers: [HealthController],
   providers: [

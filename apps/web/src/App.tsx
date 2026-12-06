@@ -86,6 +86,7 @@ const IfoodScreen = screen(() => import('./screens/ifood/IfoodScreen'), (m) => m
 const TrafficScreen = screen(() => import('./screens/traffic/TrafficScreen'), (m) => m.TrafficScreen);
 const SetupScreen = screen(() => import('./screens/setup/SetupScreen'), (m) => m.SetupScreen);
 const MyPasswordScreen = screen(() => import('./screens/ChangePasswordScreen'), (m) => function MinhaSenha() { return <m.ChangePasswordScreen onDone={() => undefined} />; });
+const FunnelScreen = screen(() => import('./screens/funnel/FunnelScreen'), (m) => m.FunnelScreen);
 const ModulesScreen = screen(() => import('./screens/settings/ModulesScreen'), (m) => m.ModulesScreen);
 const IntegrationsScreen = screen(() => import('./screens/settings/IntegrationsScreen'), (m) => m.IntegrationsScreen);
 const HelpScreen = screen(() => import('./screens/help/HelpScreen'), (m) => m.HelpScreen);
@@ -192,6 +193,7 @@ export function App() {
             <Route path="campanhas" element={<CampaignsScreen />} />
             <Route path="assistente" element={<AssistantScreen />} />
             <Route path="whatsapp" element={<WhatsappScreen />} />
+            <Route path="funil" element={<FunnelScreen />} />
             <Route path="parceiros" element={<PartnersScreen />} />
             <Route path="kits" element={<KitsScreen />} />
             <Route path="inteligencia-estoque" element={<StockIntelScreen />} />

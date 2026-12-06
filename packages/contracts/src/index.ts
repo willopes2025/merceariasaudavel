@@ -279,3 +279,4 @@ export * from './partners';
 export * from './payments';
 export * from './storefront';
 export * from './integrations';
+export * from './funnel';
