@@ -61,6 +61,8 @@ services:
       BROADCAST_INTERVAL_MS: ${BROADCAST_INTERVAL_MS:-4000}
       AFD_INPI: ${AFD_INPI:-}
       TRAFFIC_SECRET: ${TRAFFIC_SECRET:-}
+      # Ponte com o Hub da Wide (hub.wideic.com): lê e marca as pendências de implantação.
+      HUB_CHAVE: ${HUB_CHAVE:-}
       AFD_DEV_DOC: ${AFD_DEV_DOC:-}
       WHATSAPP_WEBHOOK_URL: ${WHATSAPP_WEBHOOK_URL:-}
       # Pagamento online (Mercado Pago). Sem a chave, fica desligado.
