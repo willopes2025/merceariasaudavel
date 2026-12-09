@@ -1,5 +1,5 @@
 {
-  "atualizadoEm": "2026-12-09T17:15:00-03:00",
+  "atualizadoEm": "2026-12-09T17:30:00-03:00",
   "sistema": "mercearia.wideic.com",
   "entregas": [
     {
@@ -49,6 +49,10 @@
         {
           "area": "WhatsApp e CRM",
           "texto": "Áudio, foto e vídeo da cliente agora têm botão na conversa: \"▶ Ouvir áudio\", \"🔍 Ver foto\" e \"▶ Ver vídeo\". A transcrição automática dos áudios foi corrigida (não estava conseguindo baixar o áudio). Vale para o que chegar a partir de agora."
+        },
+        {
+          "area": "WhatsApp e CRM",
+          "texto": "Fotos e figurinhas aparecem direto na conversa (da cliente e as que a equipe manda pelo celular da loja). Áudio e vídeo continuam no botão. Vale para o que chegar a partir das 17h de 09/12."
         }
       ]
     },

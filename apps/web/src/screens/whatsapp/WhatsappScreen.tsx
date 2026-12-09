@@ -200,7 +200,7 @@ export function Chat({ id, status, onApagada }: { id: string; status: Status; on
               <div key={m.id} className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm leading-relaxed shadow-sm lg:max-w-[70%] ${m.direction === 'in' ? 'self-start rounded-bl-md bg-white text-ink' : m.author === 'ia' ? 'self-end rounded-br-md bg-amber-50 text-ink ring-1 ring-amber-200' : 'self-end rounded-br-md bg-emerald-50 text-ink ring-1 ring-emerald-200'}`}>
                 {m.direction === 'out' && <div className="mb-0.5 text-[11px] font-semibold text-ink-soft">{m.author === 'ia' ? `⚡ ${status.ia.nome} (IA)` : m.author === 'sistema' ? 'Sistema' : (m.userName ?? 'Equipe')}</div>}
                 <div className="whitespace-pre-wrap break-words">{m.text}</div>
-                {m.direction === 'in' && (m.media === 'audio' || m.media === 'imagem' || m.media === 'video') && <Midia conversaId={id} mensagemId={m.id} tipo={m.media} />}
+                {(m.media === 'audio' || m.media === 'imagem' || m.media === 'video' || m.media === 'figurinha') && <Midia conversaId={id} mensagemId={m.id} tipo={m.media} />}
                 <div className="mt-0.5 text-right text-[10px] text-ink-soft">
                   {formatDateTime(m.createdAt)}
                   {m.status === 'falhou' && <span className="ml-1 font-semibold text-red-600" title={m.error ?? ''}>· não enviada{m.error ? `: ${m.error}` : ''}</span>}
@@ -383,6 +383,11 @@ function Midia({ conversaId, mensagemId, tipo }: { conversaId: string; mensagemI
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  // Foto e figurinha abrem sozinhas; áudio e vídeo só quando clicar.
+  useEffect(() => {
+    if (tipo === 'imagem' || tipo === 'figurinha') void abrir();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mensagemId]);
   const abrir = async () => {
     setCarregando(true);
     setErro(null);
@@ -396,13 +401,13 @@ function Midia({ conversaId, mensagemId, tipo }: { conversaId: string; mensagemI
       setCarregando(false);
     }
   };
-  if (url) return tipo === 'audio' ? <audio controls autoPlay src={url} className="mt-1 h-9 w-64 max-w-full" /> : tipo === 'video' ? <video controls src={url} className="mt-1 max-h-72 rounded-lg" /> : <a href={url} target="_blank" rel="noreferrer"><img src={url} alt="Foto da cliente" className="mt-1 max-h-72 rounded-lg" /></a>;
+  if (url) return tipo === 'audio' ? <audio controls autoPlay src={url} className="mt-1 h-9 w-64 max-w-full" /> : tipo === 'video' ? <video controls src={url} className="mt-1 max-h-72 rounded-lg" /> : <a href={url} target="_blank" rel="noreferrer"><img src={url} alt="Foto" className={`mt-1 rounded-lg ${tipo === 'figurinha' ? 'max-h-32' : 'max-h-72'}`} /></a>;
   return (
     <div className="mt-1">
       <button type="button" onClick={abrir} disabled={carregando} className="rounded-full bg-cream px-3 py-1 text-xs font-semibold text-brand hover:bg-amber-100 disabled:opacity-60">
         {carregando ? 'Baixando…' : tipo === 'audio' ? '▶ Ouvir áudio' : tipo === 'video' ? '▶ Ver vídeo' : '🔍 Ver foto'}
       </button>
-      {erro && <div className="mt-1 text-[11px] text-red-600">{erro}</div>}
+      {erro && <div className="mt-1 text-[11px] text-ink-soft">{erro}</div>}
     </div>
   );
 }
