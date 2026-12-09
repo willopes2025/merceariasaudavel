@@ -1,5 +1,5 @@
 {
-  "atualizadoEm": "2026-12-09T14:20:00-03:00",
+  "atualizadoEm": "2026-12-09T18:00:00-03:00",
   "sistema": "mercearia.wideic.com",
   "entregas": [
     {
@@ -21,6 +21,14 @@
         {
           "area": "Produtos e estoque",
           "texto": "Planilha pronta para atualizar o custo e o preço dos produtos com o relatório de estoque do sistema antigo (Configurações › Importar planilha)."
+        },
+        {
+          "area": "Produtos e estoque",
+          "texto": "Relatório do sistema antigo (08/12) aplicado: estoque de 852 produtos ajustado (1.866 já estavam iguais), 1.817 custos e 5 preços atualizados, 3 nomes corrigidos e 9 produtos novos criados com estoque."
+        },
+        {
+          "area": "Produtos e estoque",
+          "texto": "Preços das ofertas que estão no tráfego pago (16 anúncios ativos) lançados no sistema: 59 produtos com o preço \"Por\" do anúncio (Carb Up, Cafeína Montenegro, barras Bold 60g, Chocoki, Só Claras, Própolis vermelha, Best Whey 900g, True Cúrcuma, Vitamina C Essential, pizzas DegustaFit, Yuni coco, sobremesa Verde Campo, Holysoup Mac, Haoma Nuage e Mexidona)."
         }
       ]
     },
@@ -230,6 +238,18 @@
     }
   ],
   "pendencias": [
+    {
+      "titulo": "Fim das ofertas do tráfego",
+      "texto": "Os preços promocionais entraram como preço normal. Avisar quando a oferta acabar para voltar ao preço \"De\" (a lista com os preços antigos está guardada). Conferir também a Cafeína Montenegro: o anúncio diz 30% de desconto, mas De R$ 44,90 com 30% dá R$ 31,43, e o anúncio mostra R$ 32,43 (o sistema ficou com R$ 32,43).",
+      "quem": "Mercearia",
+      "situacao": "aguardando"
+    },
+    {
+      "titulo": "Custos suspeitos e produtos sem custo",
+      "texto": "17 custos do relatório pareciam errados e não foram lançados, e 890 produtos estão com custo zero no relatório antigo. Revisar para a margem e a DRE ficarem certas.",
+      "quem": "Mercearia",
+      "situacao": "aguardando"
+    },
     {
       "titulo": "Celular da Nirlene para as perguntas da IA",
       "texto": "Foi cadastrado (84) 99996-4232, completando com o 9 na frente do número enviado (9996-4232). Confirmar se está certo.",
