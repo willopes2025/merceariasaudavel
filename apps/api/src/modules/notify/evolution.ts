@@ -100,6 +100,16 @@ export function evoLer(body: unknown): Inbound[] {
   return out;
 }
 
+/** Baixa a mídia de uma mensagem recebida (áudio, foto…) pela Evolution. */
+export async function evoBaixarMidia(c: EvoConfig, externalId: string): Promise<{ conteudo: Buffer; mimetype: string } | null> {
+  const r = await evoChamar<{ base64?: string; mimetype?: string }>(c, `chat/getBase64FromMediaMessage/${encodeURIComponent(c.instancia)}`, {
+    method: 'POST',
+    body: JSON.stringify({ message: { key: { id: externalId } }, convertToMp4: false }),
+  });
+  if (!r.base64) return null;
+  return { conteudo: Buffer.from(r.base64, 'base64'), mimetype: r.mimetype ?? 'audio/ogg' };
+}
+
 export function evolutionProvider(c: EvoConfig): WaProvider {
   const i = encodeURIComponent(c.instancia);
   return {

@@ -8,6 +8,8 @@ import { currentContext, type RequestContext } from '../../common/tenancy/reques
 import { WhatsappSender, type SendMeta } from '../notify/whatsapp.sender';
 import { phoneVariants, type Inbound, type SendResult, type StatusUpdate } from '../notify/whatsapp.provider';
 import { ShopService } from '../shop/shop.service';
+import { IaService } from '../ai/ai.service';
+import { evoBaixarMidia, evoConfig } from '../notify/evolution';
 import { WA_PADRAO, waConfigSchema, type WaConfig } from './whatsapp.config';
 
 const MIDIA: Record<string, string> = { imagem: '📷 Foto', audio: '🎤 Áudio', video: '🎬 Vídeo', documento: '📄 Documento', localizacao: '📍 Localização', figurinha: 'Figurinha', contato: '👤 Contato' };
@@ -31,6 +33,7 @@ export class WhatsappService implements OnModuleInit {
     private readonly sender: WhatsappSender,
     private readonly shop: ShopService,
     private readonly audit: AuditService,
+    private readonly ia: IaService,
   ) {}
 
   onModuleInit() {
@@ -93,7 +96,11 @@ export class WhatsappService implements OnModuleInit {
     for (const m of entrada.messages) {
       if (phoneVariants(m.phone).some((v) => ignorados.has(v))) continue;
       const conv = await this.conversaPara(t.tenantId, m.phone, m.fromMe ? null : m.name);
-      const texto = m.text || (m.media ? MIDIA[m.media] ?? m.media : '');
+      let texto = m.text || (m.media ? MIDIA[m.media] ?? m.media : '');
+      if (!m.fromMe && m.media === 'audio' && m.externalId) {
+        const t2 = await this.transcreverAudio(m.externalId);
+        if (t2) texto = `🎤 Áudio: "${t2}"`;
+      }
       try {
         await this.prisma.waMessage.create({
           data: { tenantId: t.tenantId, conversationId: conv.id, direction: m.fromMe ? 'out' : 'in', author: m.fromMe ? 'equipe' : 'cliente', text: texto, media: m.media, externalId: m.externalId, status: m.fromMe ? 'enviada' : 'recebida' },
@@ -120,6 +127,22 @@ export class WhatsappService implements OnModuleInit {
       await this.prisma.waMessage.updateMany({ where: { tenantId: t.tenantId, externalId: s.externalId }, data: { status: s.failed ? 'falhou' : 'enviada', error: s.error } });
     }
     return { recebidas: novas };
+  }
+
+  /** Áudio que a cliente mandou vira texto (OpenAI), para a equipe ler e a IA responder. Sem chave ou com erro, fica só "🎤 Áudio". */
+  private async transcreverAudio(externalId: string): Promise<string | null> {
+    const c = evoConfig();
+    if (!c || !this.ia.imagem) return null;
+    try {
+      const midia = await evoBaixarMidia(c, externalId);
+      if (!midia) return null;
+      const ext = (midia.mimetype.split(';')[0]!.split('/')[1] ?? 'ogg').replace('mpeg', 'mp3');
+      const texto = await this.ia.transcrever({ conteudo: midia.conteudo, extensao: ext });
+      return texto ? texto.slice(0, 3000) : null;
+    } catch (e) {
+      this.log.warn(`Não consegui transcrever o áudio ${externalId}: ${(e as Error).message}`);
+      return null;
+    }
   }
 
   /** O que o sistema mandou (pela tela, pela IA ou pelo assistente) entra na conversa. */

@@ -35,7 +35,7 @@ export const INTEGRATION_GROUPS: IntegrationGroupDef[] = [
     fields: [
       { key: 'ANTHROPIC_API_KEY', label: 'Chave da API do Claude (Anthropic)', secret: true, placeholder: 'sk-ant-...', help: 'Gerada em console.anthropic.com → API Keys.' },
       { key: 'IA_MODELO', label: 'Modelo do Claude (opcional)', placeholder: 'claude-sonnet-5-5' },
-      { key: 'OPENAI_API_KEY', label: 'Chave da OpenAI (opcional: transcrever áudio)', secret: true, placeholder: 'sk-...' },
+      { key: 'OPENAI_API_KEY', label: 'Chave da OpenAI (opcional: transcrever os áudios do WhatsApp e do Assistente)', secret: true, placeholder: 'sk-...' },
       { key: 'ELEVENLABS_API_KEY', label: 'Chave da ElevenLabs (opcional: voz natural)', secret: true },
     ],
   },
