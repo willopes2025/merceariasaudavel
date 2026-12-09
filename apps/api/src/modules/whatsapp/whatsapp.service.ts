@@ -98,7 +98,7 @@ export class WhatsappService implements OnModuleInit {
       const conv = await this.conversaPara(t.tenantId, m.phone, m.fromMe ? null : m.name);
       let texto = m.text || (m.media ? MIDIA[m.media] ?? m.media : '');
       if (!m.fromMe && m.media === 'audio' && m.externalId) {
-        const t2 = await this.transcreverAudio(m.externalId);
+        const t2 = await this.transcreverAudio(m.externalId, m.bruto);
         if (t2) texto = `🎤 Áudio: "${t2}"`;
       }
       try {
@@ -130,11 +130,11 @@ export class WhatsappService implements OnModuleInit {
   }
 
   /** Áudio que a cliente mandou vira texto (OpenAI), para a equipe ler e a IA responder. Sem chave ou com erro, fica só "🎤 Áudio". */
-  private async transcreverAudio(externalId: string): Promise<string | null> {
+  private async transcreverAudio(externalId: string, bruto?: unknown): Promise<string | null> {
     const c = evoConfig();
     if (!c || !this.ia.imagem) return null;
     try {
-      const midia = await evoBaixarMidia(c, externalId);
+      const midia = await evoBaixarMidia(c, externalId, bruto);
       if (!midia) return null;
       const ext = (midia.mimetype.split(';')[0]!.split('/')[1] ?? 'ogg').replace('mpeg', 'mp3');
       const texto = await this.ia.transcrever({ conteudo: midia.conteudo, extensao: ext });
@@ -143,6 +143,20 @@ export class WhatsappService implements OnModuleInit {
       this.log.warn(`Não consegui transcrever o áudio ${externalId}: ${(e as Error).message}`);
       return null;
     }
+  }
+
+  /** Áudio, foto ou vídeo de uma mensagem, baixado na hora pelo servidor de WhatsApp (para ouvir/ver na tela). */
+  async midia(ctx: RequestContext, conversaId: string, mensagemId: string) {
+    await this.minha(ctx, conversaId);
+    const m = await this.prisma.waMessage.findFirst({ where: { id: mensagemId, conversationId: conversaId }, select: { externalId: true, media: true } });
+    if (!m?.media || !m.externalId) throw new NotFoundException('Esta mensagem não tem mídia.');
+    const c = evoConfig();
+    if (!c) throw new BadRequestException('Ouvir e ver mídia só funciona com o WhatsApp por QR Code (Evolution).');
+    const r = await evoBaixarMidia(c, m.externalId).catch((e) => {
+      throw new BadRequestException(/not found/i.test((e as Error).message) ? 'Esta mídia não ficou guardada no servidor de WhatsApp (só as que chegam depois da atualização de 09/12 ficam disponíveis).' : `Não consegui baixar a mídia: ${(e as Error).message}`);
+    });
+    if (!r) throw new NotFoundException('Mídia não encontrada.');
+    return r;
   }
 
   /** O que o sistema mandou (pela tela, pela IA ou pelo assistente) entra na conversa. */

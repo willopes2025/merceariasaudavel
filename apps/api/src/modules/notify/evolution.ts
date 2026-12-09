@@ -95,16 +95,16 @@ export function evoLer(body: unknown): Inbound[] {
         msg.buttonsResponseMessage?.selectedDisplayText ?? msg.listResponseMessage?.title ?? '',
     ).trim();
     if (!text && !media) continue;
-    out.push({ externalId: k.id ? String(k.id) : null, phone, name: d.pushName ? String(d.pushName).slice(0, 80) : null, text, media, fromMe: !!k.fromMe });
+    out.push({ externalId: k.id ? String(k.id) : null, phone, name: d.pushName ? String(d.pushName).slice(0, 80) : null, text, media, fromMe: !!k.fromMe, ...(media ? { bruto: { key: k, message: msg } } : {}) });
   }
   return out;
 }
 
 /** Baixa a mídia de uma mensagem recebida (áudio, foto…) pela Evolution. */
-export async function evoBaixarMidia(c: EvoConfig, externalId: string): Promise<{ conteudo: Buffer; mimetype: string } | null> {
+export async function evoBaixarMidia(c: EvoConfig, externalId: string, bruto?: unknown): Promise<{ conteudo: Buffer; mimetype: string } | null> {
   const r = await evoChamar<{ base64?: string; mimetype?: string }>(c, `chat/getBase64FromMediaMessage/${encodeURIComponent(c.instancia)}`, {
     method: 'POST',
-    body: JSON.stringify({ message: { key: { id: externalId } }, convertToMp4: false }),
+    body: JSON.stringify({ message: bruto ?? { key: { id: externalId } }, convertToMp4: false }),
   });
   if (!r.base64) return null;
   return { conteudo: Buffer.from(r.base64, 'base64'), mimetype: r.mimetype ?? 'audio/ogg' };

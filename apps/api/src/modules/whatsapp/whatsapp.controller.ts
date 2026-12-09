@@ -107,6 +107,15 @@ export class WhatsappController {
     return this.wa.abrir(ctx, id);
   }
 
+  @Get('conversations/:id/messages/:mid/media')
+  @RequiresPermission(PERMISSIONS.customerView)
+  async midia(@Ctx() ctx: RequestContext, @Param('id', uuid) id: string, @Param('mid', uuid) mid: string, @Res() res: Response) {
+    const m = await this.wa.midia(ctx, id, mid);
+    res.setHeader('content-type', m.mimetype.split(';')[0] || 'application/octet-stream');
+    res.setHeader('cache-control', 'private, max-age=3600');
+    res.send(m.conteudo);
+  }
+
   @Patch('conversations/:id')
   @RequiresPermission(PERMISSIONS.customerManage)
   mudar(@Ctx() ctx: RequestContext, @Param('id', uuid) id: string, @Body(new ZodValidationPipe(mudarSchema)) d: z.infer<typeof mudarSchema>) {

@@ -14,6 +14,8 @@ export interface Inbound {
   media: string | null;
   /** Enviada pelo próprio número da loja (pelo celular ou pela API). */
   fromMe: boolean;
+  /** Evolution: a mensagem como veio (key + message), para baixar a mídia sem depender do banco dela. */
+  bruto?: unknown;
 }
 
 /** Atualização de entrega (Meta): mensagem que falhou depois de aceita. */

@@ -94,11 +94,12 @@ describe('Evolution API', () => {
         { key: { id: 'D', remoteJid: '558488887777@s.whatsapp.net', fromMe: true }, message: { extendedTextMessage: { text: 'Temos sim' } } },
       ],
     });
-    expect(lidas).toEqual([
+    expect(lidas.map(({ bruto: _b, ...r }) => r)).toEqual([
       { externalId: 'A', phone: '558488887777', name: 'Ana', text: 'Tem whey?', media: null, fromMe: false },
       { externalId: 'B', phone: '558477776666', name: null, text: 'esse', media: 'imagem', fromMe: false },
       { externalId: 'D', phone: '558488887777', name: null, text: 'Temos sim', media: null, fromMe: true },
     ]);
+    expect(lidas[1]!.bruto).toBeTruthy();
     expect(evoLer({ event: 'connection.update', data: {} })).toEqual([]);
   });
 

@@ -1,5 +1,5 @@
 {
-  "atualizadoEm": "2026-12-09T16:10:00-03:00",
+  "atualizadoEm": "2026-12-09T17:15:00-03:00",
   "sistema": "mercearia.wideic.com",
   "entregas": [
     {
@@ -45,6 +45,10 @@
         {
           "area": "Sistema",
           "texto": "Assistente liberado para mexer em todo o sistema: consulta e altera qualquer tela (produtos, estoque, clientes, funil, financeiro, compras, campanhas, usuários, configurações) com as permissões de quem está usando. Alterações aparecem num cartão para confirmar (ou vão direto com \"Aprovar automaticamente\"). Login, senhas e chaves de integração continuam só pela tela."
+        },
+        {
+          "area": "WhatsApp e CRM",
+          "texto": "Áudio, foto e vídeo da cliente agora têm botão na conversa: \"▶ Ouvir áudio\", \"🔍 Ver foto\" e \"▶ Ver vídeo\". A transcrição automática dos áudios foi corrigida (não estava conseguindo baixar o áudio). Vale para o que chegar a partir de agora."
         }
       ]
     },
