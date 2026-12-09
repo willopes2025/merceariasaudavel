@@ -183,6 +183,13 @@ export class WhatsappService implements OnModuleInit {
     if (filtro === 'equipe') Object.assign(where, { status: 'aberta', OR: [{ needsHuman: true }, { aiEnabled: false }] });
     if (filtro === 'ia') Object.assign(where, { status: 'aberta', aiEnabled: true, needsHuman: false });
     const b = busca?.trim();
+    // "#7": a conversa da pergunta 7 que a IA mandou para a equipe (em qualquer situação).
+    const num = b?.match(/^#\s*(\d+)$/);
+    if (num) {
+      const q = await this.prisma.waQuestion.findFirst({ where: { tenantId: ctx.tenantId, number: Number(num[1]) }, select: { conversationId: true } });
+      const cs = q ? await this.prisma.waConversation.findMany({ where: { tenantId: ctx.tenantId, id: q.conversationId } }) : [];
+      return cs.map((c) => this.resumo(c));
+    }
     if (b) {
       const d = b.replace(/\D/g, '');
       where.AND = [{ OR: [{ name: { contains: b, mode: 'insensitive' } }, ...(d.length >= 4 ? [{ phone: { contains: d } }] : [])] }];
@@ -230,6 +237,7 @@ export class WhatsappService implements OnModuleInit {
       ...this.resumo({ ...c, unread: 0 }),
       assignedName: c.assignedTo ? (nome.get(c.assignedTo) ?? null) : null,
       customer: cliente ? { id: cliente.id, name: cliente.name, isMember: cliente.isMember, cashback: Number(cliente.cashbackBalance), memberCode: cliente.memberCode, allowWhatsapp: cliente.allowWhatsapp } : null,
+      perguntas: (await this.prisma.waQuestion.findMany({ where: { tenantId: ctx.tenantId, conversationId: id }, orderBy: { number: 'desc' }, take: 20 })).map((q) => ({ numero: q.number, pergunta: q.question, resposta: q.answer, em: q.askedAt })),
       messages: msgs.reverse().map((m) => ({ id: m.id, direction: m.direction, author: m.author, userName: m.userId ? (nome.get(m.userId) ?? null) : null, text: m.text, media: m.media, status: m.status, error: m.error, createdAt: m.createdAt })),
     };
   }

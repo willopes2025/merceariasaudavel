@@ -1,5 +1,5 @@
 {
-  "atualizadoEm": "2026-12-09T17:30:00-03:00",
+  "atualizadoEm": "2026-12-09T17:40:00-03:00",
   "sistema": "mercearia.wideic.com",
   "entregas": [
     {
@@ -53,6 +53,10 @@
         {
           "area": "WhatsApp e CRM",
           "texto": "Fotos e figurinhas aparecem direto na conversa (da cliente e as que a equipe manda pelo celular da loja). Áudio e vídeo continuam no botão. Vale para o que chegar a partir das 17h de 09/12."
+        },
+        {
+          "area": "WhatsApp e CRM",
+          "texto": "Perguntas da IA para a equipe com número fácil de achar: digite \"#7\" na busca de conversas para abrir a conversa da pergunta 7, e no topo de cada conversa aparecem as perguntas dela (aguardando ou respondida)."
         }
       ]
     },

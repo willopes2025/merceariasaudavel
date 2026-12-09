@@ -17,7 +17,7 @@ import { Empty, ErrorBox, Field, Loading, PageHeader } from '../../components/ui
 export interface Status { ligado: boolean; provedor: 'evolution' | 'zapi' | 'meta' | 'webhook' | 'teste' | null; janela24h: boolean; modelos: boolean; slug: string | null; ia: { ligado: boolean; nome: string }; entrada: string | null; faltaSegredo: boolean }
 interface Resumo { id: string; phone: string; name: string | null; customerId: string | null; status: 'aberta' | 'resolvida'; assignedTo: string | null; aiEnabled: boolean; needsHuman: boolean; unread: number; lastMessageAt: string; lastPreview: string | null; janelaAberta: boolean; janelaFechaEm: string | null }
 interface Mensagem { id: string; direction: 'in' | 'out'; author: 'cliente' | 'equipe' | 'ia' | 'sistema'; userName: string | null; text: string; media: string | null; status: string; error: string | null; createdAt: string }
-interface Conversa extends Resumo { assignedName: string | null; customer: { id: string; name: string; isMember: boolean; cashback: number; memberCode: string | null; allowWhatsapp: boolean } | null; messages: Mensagem[] }
+interface Conversa extends Resumo { assignedName: string | null; customer: { id: string; name: string; isMember: boolean; cashback: number; memberCode: string | null; allowWhatsapp: boolean } | null; messages: Mensagem[]; perguntas?: Array<{ numero: number; pergunta: string; resposta: string | null; em: string }> }
 
 const FILTROS: [string, string][] = [['abertas', 'Abertas'], ['equipe', 'Precisam da equipe'], ['ia', 'IA atendendo'], ['minhas', 'Minhas'], ['resolvidas', 'Resolvidas']];
 const PROVEDOR: Record<string, string> = { evolution: 'Evolution API (QR Code)', zapi: 'Z-API (número por QR Code)', meta: 'API oficial do WhatsApp (Meta)', webhook: 'Webhook (Make, n8n, ponte)', teste: 'Teste (não envia nada)' };
@@ -70,7 +70,7 @@ export function Atendimento({ status }: { status: Status }) {
       <aside className="card flex max-h-[60vh] flex-col overflow-hidden lg:max-h-[calc(100vh-230px)]">
         <div className="space-y-2 border-b border-slate-200 p-3">
           <div className="flex gap-2">
-            <input className="input" placeholder="Buscar nome ou celular" aria-label="Buscar conversa" value={busca} onChange={(e) => setBusca(e.target.value)} />
+            <input className="input" placeholder="Buscar nome, celular ou #pergunta" aria-label="Buscar conversa" value={busca} onChange={(e) => setBusca(e.target.value)} />
             {can('customer.manage') && <button className="btn-primary px-3" title="Nova conversa" aria-label="Nova conversa" onClick={() => setNova(true)}>+</button>}
           </div>
           <div className="flex flex-wrap gap-1">
@@ -174,6 +174,15 @@ export function Chat({ id, status, onApagada }: { id: string; status: Status; on
             {d.customer ? <> · {d.customer.isMember ? `membro${d.customer.memberCode ? ` ${d.customer.memberCode}` : ''}` : 'cliente'} · cashback {formatMoney(d.customer.cashback)}</> : ' · sem cadastro'}
             {d.assignedName && <> · com {d.assignedName}</>}
           </div>
+          {!!d.perguntas?.length && (
+            <div className="mt-1 flex flex-wrap gap-1">
+              {d.perguntas.map((q) => (
+                <span key={q.numero} title={`${q.pergunta}${q.resposta ? `\n\nResposta: ${q.resposta}` : ''}`} className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${q.resposta ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>
+                  ❓ Pergunta #{q.numero} · {q.resposta ? 'respondida' : 'aguardando'}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
         <span className="flex-1" />
         {pode && (
