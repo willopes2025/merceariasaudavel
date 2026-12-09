@@ -8,10 +8,11 @@ set -euo pipefail
 EMAIL="${1:?Uso: ./scripts/codigo-senha.sh nome@email.com}"
 cd "$(dirname "$0")/.." && docker compose -f docker-compose.prod.yml exec -T -e ALVO="$EMAIL" mercearia-app node -e '
 const { PrismaClient } = require("@prisma/client");
+const { PrismaPg } = require("@prisma/adapter-pg");
 const argon2 = require("argon2");
 const { randomInt } = require("node:crypto");
 (async () => {
-  const p = new PrismaClient();
+  const p = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL, max: 2 }) });
   const us = await p.appUser.findMany({ where: { email: { equals: process.env.ALVO.trim(), mode: "insensitive" }, status: "active" }, select: { id: true, tenantId: true, name: true } });
   if (!us.length) { console.log("Nenhum usuário ativo com esse e-mail."); process.exit(1); }
   for (const u of us) {
