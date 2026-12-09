@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { DiscoveryModule } from '@nestjs/core';
+import { SistemaApi } from './sistema';
 import { CampaignsModule } from '../campaigns/campaigns.module';
 import { FinanceModule } from '../finance/finance.module';
 import { GrowthModule } from '../growth/growth.module';
@@ -13,8 +15,8 @@ import { FerramentasAssistente } from './tools';
 
 /** Assistente da equipe (texto e voz), portado do assistente da Aritana e adaptado à Mercearia. */
 @Module({
-  imports: [IamModule, ManagementModule, GrowthModule, FinanceModule, PartnersModule, CampaignsModule, PurchasingModule],
+  imports: [DiscoveryModule, IamModule, ManagementModule, GrowthModule, FinanceModule, PartnersModule, CampaignsModule, PurchasingModule],
   controllers: [AssistantController],
-  providers: [AssistantService, FerramentasAssistente, EmailService],
+  providers: [AssistantService, FerramentasAssistente, EmailService, SistemaApi],
 })
 export class AssistantModule {}

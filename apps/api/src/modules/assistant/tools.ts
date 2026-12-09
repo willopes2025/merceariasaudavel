@@ -20,6 +20,7 @@ import { CONJUNTOS, catalogoConjuntos, montarConsulta } from './data';
 import { EmailService } from './email.service';
 import { csv, descreverAgenda, proximaDaRotina, type Agenda } from './routines';
 import { can, type AssistantUser } from './user';
+import { SistemaApi } from './sistema';
 
 /**
  * leitura: consulta, executa na hora.
@@ -93,6 +94,7 @@ export class FerramentasAssistente {
     private readonly purchasing: PurchasingService,
     private readonly dre: DreService,
     private readonly receivables: ReceivablesService,
+    private readonly sistemaApi: SistemaApi,
   ) {
     this.lista = [
       this.painelDoDia(),
@@ -121,7 +123,70 @@ export class FerramentasAssistente {
       this.gerenciarRotinas(),
       this.registrarPedido(),
       this.listarPedidos(),
+      this.rotasDoSistema(),
+      this.consultarSistema(),
+      this.alterarSistema(),
     ];
+  }
+
+  // ───────────── Acesso a todo o sistema (as mesmas rotas das telas) ─────────────
+
+  private rotasDoSistema(): Ferramenta {
+    const schema = z.object({ busca: z.string().max(60).optional().describe('Filtra por parte do caminho ou da área, ex.: "products", "finance", "funnel", "users"') });
+    return {
+      nome: 'rotas_do_sistema',
+      descricao:
+        'Lista as rotas da API do sistema que esta pessoa pode usar (MÉTODO /caminho), cobrindo TODAS as telas: produtos, estoque, vendas, caixa, clientes, funil/CRM, WhatsApp, financeiro, compras, campanhas, parceiros, usuários, configurações etc. Use quando nenhuma ferramenta específica resolver; depois chame consultar_sistema (GET) ou alterar_sistema (POST/PUT/PATCH/DELETE).',
+      schema,
+      risco: 'leitura',
+      permitido: pode('assistant.use'),
+      executar: async (e: z.infer<typeof schema>, ctx) => {
+        const rotas = this.sistemaApi.doUsuario(ctx.usuario, e.busca);
+        return { total: rotas.length, rotas: rotas.slice(0, 400) };
+      },
+    };
+  }
+
+  private consultarSistema(): Ferramenta {
+    const schema = z.object({ caminho: z.string().trim().min(1).max(500).describe('Caminho da rota com filtros, ex.: /products?search=whey&pageSize=20 ou /finance/payables') });
+    return {
+      nome: 'consultar_sistema',
+      descricao: 'Faz um GET em qualquer rota do sistema (veja rotas_do_sistema), com as permissões desta pessoa, e devolve o JSON. Use também antes de alterar_sistema, para ver o formato dos dados e pegar ids.',
+      schema,
+      risco: 'leitura',
+      permitido: pode('assistant.use'),
+      executar: (e: z.infer<typeof schema>, ctx) => this.sistemaApi.chamar(ctx.usuario, 'GET', e.caminho),
+    };
+  }
+
+  private alterarSistema(): Ferramenta {
+    const schema = z.object({
+      metodo: z.enum(['POST', 'PUT', 'PATCH', 'DELETE']),
+      caminho: z.string().trim().min(1).max(500).describe('Caminho da rota, ex.: /products/<id>'),
+      corpo: z.unknown().optional().describe('Corpo JSON igual ao que a tela manda. Em PUT mande o registro completo (pegue com consultar_sistema e mude só o necessário).'),
+      explicacao: z.string().trim().min(5).max(400).describe('O que vai mudar, em linguagem da pessoa (aparece no cartão de confirmação)'),
+    });
+    return {
+      nome: 'alterar_sistema',
+      descricao:
+        'Cria, altera ou apaga qualquer coisa do sistema pela mesma API das telas (POST/PUT/PATCH/DELETE), com as permissões desta pessoa e as mesmas validações. Prefira as ferramentas específicas quando existirem. Para várias alterações iguais, chame uma vez por registro.',
+      schema,
+      risco: 'confirmar',
+      permitido: pode('assistant.use'),
+      preparar: async (e: z.infer<typeof schema>) => {
+        try {
+          this.sistemaApi.validar(e.metodo, e.caminho);
+        } catch (err) {
+          return { resumo: '', impedimento: (err as Error).message };
+        }
+        return { resumo: `${e.explicacao} (${e.metodo} ${e.caminho})`, previa: e.corpo ?? null };
+      },
+      executar: async (e: z.infer<typeof schema>, ctx) => {
+        const r = await this.sistemaApi.chamar(ctx.usuario, e.metodo, e.caminho, e.corpo);
+        await this.audit.record(ctx.usuario.ctx, 'assistant.api', 'api', null, { caminho: e.caminho, metodo: e.metodo, explicacao: e.explicacao, status: r.status, via: 'assistente' }).catch(() => undefined);
+        return r;
+      },
+    };
   }
 
   obter(nome: string) {

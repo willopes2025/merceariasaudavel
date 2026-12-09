@@ -41,6 +41,28 @@ export function dividirBaloes(texto: string): string[] {
   if (partes.length <= 4) return partes.length ? partes : [texto.trim()].filter(Boolean);
   return [...partes.slice(0, 3), partes.slice(3).join('\n\n')];
 }
+/** Palavras e expressões que só encerram ou confirmam, sem pedir nada. */
+const ENCERRA = [
+  'muito obrigad[ao]s?', 'obrigad[ao]s?', 'obg', 'brigad[ao]', 'grat[ao]', 'gratidao', 'valeu', 'vlw', 'de nada',
+  'ok+', 'okay', 'oki', 'blz', 'beleza', 'show', 'top', 'perfeito', 'otimo', 'certo', 'certinho', 'combinado', 'fechado', 'ta bom', 'ta certo', 'ta', 'ah ta', 'aham', 'uhum',
+  'sim', 'ss?', 'claro', 'pode ser', 'isso mesmo', 'isso', 'entendi', 'entendido', 'tchau', 'ate mais', 'ate logo', 'bom dia', 'boa tarde', 'boa noite', 'amem', 'deus abencoe',
+  'kk+', 'rs+', 'ha(ha)+', 'viu', 'mesmo', 'demais', 'querida', 'amiga', 'flor', 'moca', 'moco', 'e', 'mt', 'mto', 'muito',
+];
+const ENCERRA_RE = new RegExp(`\\b(?:${ENCERRA.join('|')})\\b`, 'g');
+export function soEncerra(texto: string): boolean {
+  const t = texto
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9 ]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (t.length > 60) return false;
+  return t.replace(ENCERRA_RE, ' ').trim() === '';
+}
+/** Resposta da IA quando decide não mandar nada. */
+const SILENCIO = '#SILENCIO';
+
 const pausaEntreBaloes = (proximo: string) => BALAO_FIXO ?? Math.min(4000, Math.max(1200, proximo.length * 35));
 
 /** Estado de uma rodada de atendimento (de verdade ou no teste). */
@@ -441,6 +463,14 @@ export class WhatsappAgentService implements OnModuleInit, OnModuleDestroy {
       const msgs = (await this.prisma.waMessage.findMany({ where: { conversationId: id }, orderBy: { createdAt: 'desc' }, take: 24 })).reverse();
       const ultimaCliente = msgs.at(-1);
       if (ultimaCliente?.author !== 'cliente') return; // já respondida (por alguém da equipe ou pela IA)
+      // A cliente só encerrou ou confirmou ("sim", "ok, obrigada", 👍) algo que a EQUIPE estava conversando: a IA não se mete.
+      const ultimaNossa = [...msgs].reverse().find((m) => m.direction === 'out' && m.author !== 'sistema');
+      const daCliente = msgs.slice(msgs.lastIndexOf(ultimaNossa!) + 1).filter((m) => m.author === 'cliente');
+      const encerrou = !!ultimaNossa && daCliente.length > 0 && daCliente.every((m) => !m.media && soEncerra(m.text));
+      if (encerrou && (ultimaNossa!.author === 'equipe' || daCliente.every((m) => !/\b(sim|ss?|pode|pode ser|claro|isso|quero)\b/i.test(m.text)))) {
+        await this.nota(tenantId, id, `🤖 A cliente só ${ultimaNossa!.author === 'equipe' ? 'respondeu/encerrou a conversa com a equipe' : 'agradeceu/encerrou'}: a IA não respondeu.`);
+        return;
+      }
       // Modo reserva: no horário da equipe, espera ela responder primeiro.
       const voltando = !conv.aiEnabled && conv.aiPausedByHuman;
       if (cfg.reserva && (voltando || dentroDoHorario(cfg))) {
@@ -474,7 +504,9 @@ export class WhatsappAgentService implements OnModuleInit, OnModuleDestroy {
         await this.prisma.waConversation.update({ where: { id }, data: { aiSpecialist: r.especialista?.id ?? null, aiTransfers: r.transferencias } });
         if (r.especialista && r.especialista.id !== antes) await this.nota(tenantId, id, `🤖 Assunto de ${r.especialista.nome}: a IA seguiu como esse especialista.`);
       }
-      if (resposta) {
+      if (resposta.includes(SILENCIO)) {
+        await this.nota(tenantId, id, '🤖 A IA entendeu que a mensagem só encerrava a conversa e não respondeu.');
+      } else if (resposta) {
         const baloes = cfg.baloes ? dividirBaloes(resposta) : [resposta];
         for (let i = 0; i < baloes.length; i++) {
           if (i > 0) {
@@ -541,8 +573,8 @@ export class WhatsappAgentService implements OnModuleInit, OnModuleDestroy {
     if (!historico.length) throw new Error('Escreva a mensagem da cliente.');
     const resposta = await this.pensar(cfg, c, historico, r, cliente?.name ?? null, null);
     return {
-      resposta,
-      baloes: cfg.baloes ? dividirBaloes(resposta) : resposta ? [resposta] : [],
+      resposta: resposta.includes(SILENCIO) ? '' : resposta,
+      baloes: resposta.includes(SILENCIO) ? [] : cfg.baloes ? dividirBaloes(resposta) : resposta ? [resposta] : [],
       passar: !!r.passar,
       motivo: r.passar,
       especialista: r.especialista && { id: r.especialista.id, nome: r.especialista.nome },
@@ -564,6 +596,8 @@ export class WhatsappAgentService implements OnModuleInit, OnModuleDestroy {
       esp ? `VOCÊ ESTÁ ATENDENDO COMO: ${esp.nome}.\n${esp.instrucoes.trim()}` : '',
       [
         'COMO ATENDER:',
+        `- Leia a conversa inteira antes de responder. As mensagens anteriores que não são da cliente podem ser da EQUIPE (uma pessoa da loja): continue exatamente o assunto que ela estava tratando, sem se apresentar de novo, sem mudar de assunto e sem repetir o que já foi dito.`,
+        `- Se a última mensagem da cliente só confirma, agradece ou encerra (ex.: "sim", "ok", "obrigada", "combinado", emoji) e não pede nada novo, NÃO responda: escreva só ${SILENCIO}. Responda um "sim" apenas quando ele for a resposta a uma pergunta SUA que pede uma ação sua (ex.: você perguntou se ela quer o link do pedido).`,
         '- Mensagens curtas de WhatsApp (1 a 4 linhas por parágrafo), calorosas e naturais, em português do Brasil. Use *negrito* do WhatsApp com moderação; nada de títulos, tabelas ou markdown. Separe assuntos diferentes com uma linha em branco (cada parágrafo vira um balão).',
         cfg.ferramentas.catalogo ? '- Preço, oferta e disponibilidade SEMPRE vêm de buscar_produtos. Nunca invente produto, preço, prazo ou regra. Se não achar, diga e ofereça algo parecido.' : '- Você não consulta o catálogo: para preço e disponibilidade, chame a equipe.',
         cfg.ferramentas.carrinho ? '- Quando a cliente decidir o que quer, monte o carrinho com montar_carrinho e mande o link (ela finaliza lá, com retirada ou entrega e pagamento). Mostre o total e, se for menor, o total de membro, e lembre que ser membro é grátis.' : '- Quando a cliente decidir o que quer, chame a equipe para fechar o pedido.',

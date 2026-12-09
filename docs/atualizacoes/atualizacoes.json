@@ -1,5 +1,5 @@
 {
-  "atualizadoEm": "2026-12-09T15:50:00-03:00",
+  "atualizadoEm": "2026-12-09T16:10:00-03:00",
   "sistema": "mercearia.wideic.com",
   "entregas": [
     {
@@ -37,6 +37,14 @@
         {
           "area": "WhatsApp e CRM",
           "texto": "Áudios do WhatsApp agora são transcritos: o texto aparece na conversa (🎤 Áudio: \"...\") e a IA responde o que a cliente falou. Precisa da chave da OpenAI em Configurações › Integrações › Inteligência artificial."
+        },
+        {
+          "area": "WhatsApp e CRM",
+          "texto": "A IA não responde mais quando a cliente só encerra ou confirma (\"sim\", \"ok, obrigada\", 👍) uma conversa que a equipe estava tendo. Quando entra depois da equipe, ela continua o mesmo assunto, sem se apresentar de novo. Na conversa fica uma nota dizendo que ela não respondeu."
+        },
+        {
+          "area": "Sistema",
+          "texto": "Assistente liberado para mexer em todo o sistema: consulta e altera qualquer tela (produtos, estoque, clientes, funil, financeiro, compras, campanhas, usuários, configurações) com as permissões de quem está usando. Alterações aparecem num cartão para confirmar (ou vão direto com \"Aprovar automaticamente\"). Login, senhas e chaves de integração continuam só pela tela."
         }
       ]
     },
