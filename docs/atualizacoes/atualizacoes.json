@@ -1,7 +1,29 @@
 {
-  "atualizadoEm": "2026-12-06T19:55:00-03:00",
+  "atualizadoEm": "2026-12-09T14:20:00-03:00",
   "sistema": "mercearia.wideic.com",
   "entregas": [
+    {
+      "data": "2026-12-09",
+      "titulo": "Esqueci a senha e agente de IA vendendo",
+      "itens": [
+        {
+          "area": "Sistema",
+          "texto": "\"Esqueci a senha\" no login: com o e-mail ou o CPF do funcionário, o código vai para o WhatsApp e/ou e-mail de recuperação da empresa (Configurações › Recuperação de senha)."
+        },
+        {
+          "area": "WhatsApp e CRM",
+          "texto": "Agente de IA ligado para vender: passa preço e preço de membro pelo catálogo, informa pagamento em até 3x, não dá desconto, fecha o pedido (itens, pagamento, retirada ou entrega), deixa tarefa e chama a equipe para finalizar."
+        },
+        {
+          "area": "WhatsApp e CRM",
+          "texto": "Quando a IA não sabe (por exemplo, entrega num bairro), pergunta para a Nirlene pelo WhatsApp da loja, avisa o cliente que já retorna e volta com a resposta assim que ela responder."
+        },
+        {
+          "area": "Produtos e estoque",
+          "texto": "Planilha pronta para atualizar o custo e o preço dos produtos com o relatório de estoque do sistema antigo (Configurações › Importar planilha)."
+        }
+      ]
+    },
     {
       "data": "2026-12-06",
       "titulo": "Funil, agente de IA, financeiro e cadastros",
@@ -209,6 +231,24 @@
   ],
   "pendencias": [
     {
+      "titulo": "Celular da Nirlene para as perguntas da IA",
+      "texto": "Foi cadastrado (84) 99996-4232, completando com o 9 na frente do número enviado (9996-4232). Confirmar se está certo.",
+      "quem": "Mercearia",
+      "situacao": "aguardando"
+    },
+    {
+      "titulo": "Recuperação de senha",
+      "texto": "Cadastrar o WhatsApp e o e-mail que recebem o código em Configurações › Recuperação de senha.",
+      "quem": "Mercearia",
+      "situacao": "aguardando"
+    },
+    {
+      "titulo": "Bairros e taxas de entrega",
+      "texto": "Cadastrar os bairros atendidos com taxa e prazo. Enquanto isso, a IA pergunta para a Nirlene a cada pedido de entrega.",
+      "quem": "Mercearia",
+      "situacao": "aguardando"
+    },
+    {
       "titulo": "Regime tributário e alíquota de imposto",
       "texto": "A empresa está fora do Simples e foi marcada como Regime Normal na Focus NFe. O contador precisa confirmar o regime e a alíquota média sobre a venda.",
       "quem": "Contabilidade",
@@ -291,18 +331,6 @@
       "texto": "Bairros atendidos e taxas, pedido mínimo, horário da entrega, textos da loja (apresentação e troca) e o endereço (domínio) da loja online.",
       "quem": "Mercearia",
       "situacao": "aguardando"
-    },
-    {
-      "titulo": "WhatsApp da loja conectado",
-      "texto": "Ler o QR Code em Funil › Configurar com o celular da loja e, depois de testar, ligar o agente de IA.",
-      "quem": "Mercearia",
-      "situacao": "aguardando"
-    },
-    {
-      "titulo": "Chave da inteligência artificial",
-      "texto": "Colar a chave do Claude em Configurações › Integrações. Sem ela, o assistente e o agente de IA não funcionam.",
-      "quem": "Wide",
-      "situacao": "em andamento"
     },
     {
       "titulo": "Mercado Pago, iFood e e-mail",
