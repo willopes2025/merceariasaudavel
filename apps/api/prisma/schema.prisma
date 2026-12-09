@@ -78,6 +78,9 @@ model TenantSetting {
   ga4Id              String?  @map("ga4_id")
   /// Assistente: nome, orientações, voz e quem pode aprovar automaticamente.
   assistantConfig    Json?    @map("assistant_config")
+  /// Esqueci a senha: o código vai para este WhatsApp e/ou e-mail da empresa.
+  recoveryPhone      String?  @map("recovery_phone")
+  recoveryEmail      String?  @map("recovery_email")
   /// WhatsApp: agente de IA do atendimento (liga/desliga, nome, orientações, limite de respostas).
   whatsappConfig     Json?    @map("whatsapp_config")
   /// Financeiro: alíquota estimada de impostos sobre vendas (DRE por competência).
@@ -2054,3 +2057,18 @@ model TriggerRun {
   @@map("trigger_run")
 }
 
+
+/// Código de "esqueci a senha" (guardado só o hash; vale 15 minutos e 5 tentativas).
+model PasswordReset {
+  id        String    @id @default(uuid())
+  tenantId  String    @map("tenant_id")
+  userId    String    @map("user_id")
+  codeHash  String    @map("code_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  attempts  Int       @default(0)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([userId, createdAt], map: "password_reset_user_idx")
+  @@map("password_reset")
+}

@@ -79,6 +79,33 @@ try {
     const { rows } = await db.query(`SELECT data::text AS d FROM audit_log WHERE entity_id = $1`, [user.id]);
     assert.ok(rows.length >= 2 && rows.every((x) => !x.d.includes(r.tempPassword) && !x.d.includes(temp)), 'a senha nunca vai para a auditoria');
   });
+
+  await check('esqueci a senha: configuração, código pelo WhatsApp da empresa, troca e login', async () => {
+    const argon2 = require('argon2');
+    assert.equal((await call('/settings/recovery', { token: owner, method: 'PUT', body: { recoveryPhone: '12', recoveryEmail: null } })).status, 400);
+    const c = ok(await call('/settings/recovery', { token: owner, method: 'PUT', body: { recoveryPhone: '(84) 98888-7777', recoveryEmail: 'loja@teste.com' } }));
+    assert.equal(c.recoveryPhone, '84988887777');
+    // Cadastro que não existe: mesma resposta genérica.
+    const g = ok(await call('/auth/forgot', { method: 'POST', body: { login: `ninguem-${tag}@teste.com` } }));
+    assert.match(g.mensagem, /Se o e-mail ou CPF/);
+    const r = ok(await call('/auth/forgot', { method: 'POST', body: { login: email.toUpperCase() } }));
+    assert.match(r.mensagem, /WhatsApp \(84\) •••••-7777/);
+    // O código real foi para o WhatsApp; no teste, troca o hash por um código conhecido.
+    await db.query(`UPDATE password_reset SET code_hash=$1 WHERE user_id=$2 AND used_at IS NULL`, [await argon2.hash('123456'), user.id]);
+    assert.equal((await call('/auth/reset', { method: 'POST', body: { login: email, code: '000000', newPassword: 'senha-nova-123' } })).status, 400);
+    const lr = ok(await call('/auth/reset', { method: 'POST', body: { login: email, code: '123456', newPassword: 'senha-nova-123' } }));
+    assert.ok(lr.accessToken && lr.user.email === email && !lr.user.mustChangePassword);
+    ok(await call('/auth/login', { method: 'POST', body: { email, password: 'senha-nova-123' } }));
+    // Código usado não vale de novo.
+    assert.equal((await call('/auth/reset', { method: 'POST', body: { login: email, code: '123456', newPassword: 'outra-senha-123' } })).status, 400);
+    // Funcionário pelo CPF.
+    const cpf = '52998224725';
+    await db.query(`UPDATE employee SET cpf=NULL WHERE regexp_replace(coalesce(cpf,''),'\\D','','g')=$1`, [cpf]);
+    const tenant = (await db.query('SELECT tenant_id FROM app_user WHERE id=$1', [user.id])).rows[0].tenant_id;
+    await db.query(`INSERT INTO employee (id, tenant_id, user_id, name, cpf, admission) VALUES (gen_random_uuid()::text, $1, $2, 'Maria Teste', '529.982.247-25', current_date) ON CONFLICT (user_id) DO UPDATE SET cpf=EXCLUDED.cpf`, [tenant, user.id]);
+    const rc = ok(await call('/auth/forgot', { method: 'POST', body: { login: '529.982.247-25' } }));
+    assert.match(rc.mensagem, /Enviamos um código/);
+  });
 } finally {
   if (user) await db.query(`UPDATE app_user SET status = 'inactive' WHERE id = $1`, [user.id]);
   await db.end();

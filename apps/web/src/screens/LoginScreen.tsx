@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { loginSchema, type LoginResult } from '@mercearia/contracts';
+import { EsqueciSenha } from './ForgotPassword';
 import { api, session } from '../lib/api';
 import { BrandMark } from '../brand/Brand';
 import { LogoIntro } from '../brand/LogoIntro';
@@ -17,6 +18,7 @@ export function LoginScreen({ onSignedIn }: { onSignedIn: () => void }) {
   const [ready, setReady] = useState(false);
   const onDone = useCallback(() => setReady(true), []);
   const emailRef = useRef<HTMLInputElement>(null);
+  const [esqueci, setEsqueci] = useState(false);
   useEffect(() => {
     if (ready) window.setTimeout(() => emailRef.current?.focus({ preventScroll: true }), 450);
   }, [ready]);
@@ -50,6 +52,9 @@ export function LoginScreen({ onSignedIn }: { onSignedIn: () => void }) {
         <LogoIntro onDone={onDone} className={`transition-all duration-700 ease-out ${ready ? 'w-36' : 'w-[min(78vw,22rem)]'}`} />
         <div className={`grid w-full transition-all duration-700 ease-out ${ready ? 'mt-6 grid-rows-[1fr] opacity-100' : 'mt-0 grid-rows-[0fr] opacity-0'}`} aria-hidden={!ready}>
           <div className="-mx-4 overflow-hidden px-4 pb-8">
+            {esqueci ? (
+              <EsqueciSenha emailInicial={email} onVoltar={() => setEsqueci(false)} onEntrou={onSignedIn} />
+            ) : (
             <form onSubmit={submit} className="card space-y-4 p-7 shadow-xl shadow-brand/10">
               <div className="text-center">
                 <h1 className="font-display text-2xl font-semibold text-ink">Boas-vindas</h1>
@@ -65,7 +70,11 @@ export function LoginScreen({ onSignedIn }: { onSignedIn: () => void }) {
               <button className="btn-primary w-full py-2.5 text-base" disabled={busy} tabIndex={ready ? 0 : -1}>
                 {busy ? 'Entrando…' : 'Entrar'}
               </button>
+              <button type="button" className="w-full text-center text-sm text-brand underline" onClick={() => setEsqueci(true)} tabIndex={ready ? 0 : -1}>
+                Esqueci a senha
+              </button>
             </form>
+            )}
           </div>
         </div>
         {!ready && <p className="absolute -bottom-10 text-xs text-ink-soft/70">toque para pular</p>}

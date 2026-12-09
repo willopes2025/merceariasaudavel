@@ -141,6 +141,34 @@ export const passwordChangeSchema = z
   .refine((d) => d.newPassword !== d.currentPassword, { message: 'A nova senha precisa ser diferente da atual', path: ['newPassword'] });
 export type PasswordChangeInput = z.infer<typeof passwordChangeSchema>;
 
+/** Esqueci a senha: e-mail do usuário ou CPF do funcionário. */
+export const forgotPasswordSchema = z.object({ login: z.string().trim().min(3, 'Digite o e-mail ou o CPF').max(200) });
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export const resetPasswordSchema = z.object({
+  login: z.string().trim().min(3).max(200),
+  code: z.string().trim().regex(/^\d{6}$/, 'O código tem 6 números'),
+  newPassword: z.string().min(8, 'A nova senha tem pelo menos 8 caracteres').max(200),
+});
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+/** Para onde vai o código de recuperação de senha (Configurações › Recuperação de senha). */
+export const recoverySettingsSchema = z.object({
+  recoveryPhone: z
+    .string()
+    .trim()
+    .max(30)
+    .nullish()
+    .transform((v) => (v ? v.replace(/\D/g, '') : null))
+    .refine((v) => !v || /^\d{10,13}$/.test(v), 'Celular com DDD, ex.: (84) 99999-9999'),
+  recoveryEmail: z
+    .string()
+    .trim()
+    .max(200)
+    .nullish()
+    .transform((v) => v || null)
+    .refine((v) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), 'E-mail inválido'),
+});
+export type RecoverySettings = z.infer<typeof recoverySettingsSchema>;
+
 export interface LoginResult {
   accessToken: string;
   user: SessionUser;
