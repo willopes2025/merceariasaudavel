@@ -1,5 +1,5 @@
 {
-  "atualizadoEm": "2026-12-09T18:00:00-03:00",
+  "atualizadoEm": "2026-12-09T14:25:00-03:00",
   "sistema": "mercearia.wideic.com",
   "entregas": [
     {
@@ -29,6 +29,10 @@
         {
           "area": "Produtos e estoque",
           "texto": "Preços das ofertas que estão no tráfego pago (16 anúncios ativos) lançados no sistema: 59 produtos com o preço \"Por\" do anúncio (Carb Up, Cafeína Montenegro, barras Bold 60g, Chocoki, Só Claras, Própolis vermelha, Best Whey 900g, True Cúrcuma, Vitamina C Essential, pizzas DegustaFit, Yuni coco, sobremesa Verde Campo, Holysoup Mac, Haoma Nuage e Mexidona)."
+        },
+        {
+          "area": "WhatsApp e CRM",
+          "texto": "Número da Nirlene corrigido no agente de IA: o WhatsApp dela é (84) 9996-4232, sem o 9 na frente. Com o 9 as perguntas da IA não chegavam."
         }
       ]
     },
@@ -247,12 +251,6 @@
     {
       "titulo": "Custos suspeitos e produtos sem custo",
       "texto": "17 custos do relatório pareciam errados e não foram lançados, e 890 produtos estão com custo zero no relatório antigo. Revisar para a margem e a DRE ficarem certas.",
-      "quem": "Mercearia",
-      "situacao": "aguardando"
-    },
-    {
-      "titulo": "Celular da Nirlene para as perguntas da IA",
-      "texto": "Foi cadastrado (84) 99996-4232, completando com o 9 na frente do número enviado (9996-4232). Confirmar se está certo.",
       "quem": "Mercearia",
       "situacao": "aguardando"
     },
