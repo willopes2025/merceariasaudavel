@@ -152,4 +152,32 @@ await check('permissões: atendente responde, preparo não vê, só a gestão co
   ok(await call('/whatsapp/config', { token: owner, method: 'PUT', body: cfg }));
 });
 
+await check('IA pergunta para a loja: a resposta da pessoa (pelo WhatsApp) fecha a pergunta certa e entra na conversa do cliente', async () => {
+  const { createRequire } = await import('node:module');
+  const req = createRequire(new URL('../apps/api/package.json', import.meta.url));
+  const pg = req('pg');
+  const db = new pg.Client({ connectionString: process.env.E2E_DATABASE_URL });
+  await db.connect();
+  try {
+    const cfg0 = ok(await call('/whatsapp/config', { token: owner }));
+    const consultor = `55849${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
+    assert.equal((await call('/whatsapp/config', { token: owner, method: 'PUT', body: { ...cfg0, consultor: { ativo: true, nome: '', telefone: '' } } })).status, 400);
+    ok(await call('/whatsapp/config', { token: owner, method: 'PUT', body: { ...cfg0, consultor: { ativo: true, nome: 'Nirlene', telefone: consultor.slice(2) } } }));
+    const tenant = (await db.query('SELECT tenant_id FROM wa_conversation WHERE id=$1', [conversa.id])).rows[0].tenant_id;
+    const q1 = (await db.query(`INSERT INTO wa_question (id, tenant_id, conversation_id, question) VALUES (gen_random_uuid()::text, $1, $2, 'Entrega em Parnamirim?') RETURNING number`, [tenant, conversa.id])).rows[0].number;
+    const q2 = (await db.query(`INSERT INTO wa_question (id, tenant_id, conversation_id, question) VALUES (gen_random_uuid()::text, $1, $2, 'Tem whey vegano de baunilha?') RETURNING number`, [tenant, conversa.id])).rows[0].number;
+    ok(await entra({ phone: consultor, name: 'Nirlene', message: `#${q1} Entregamos sim, taxa de R$ 12`, id: `e2e-${tag}-cons` }));
+    await new Promise((r) => setTimeout(r, 800));
+    const r = (await db.query('SELECT number, answer FROM wa_question WHERE number = ANY($1) ORDER BY number', [[q1, q2]])).rows;
+    assert.equal(r[0].answer, 'Entregamos sim, taxa de R$ 12');
+    assert.equal(r[1].answer, null);
+    const c = ok(await call(`/whatsapp/conversations/${conversa.id}`, { token: owner }));
+    assert.ok(c.messages.some((m) => m.author === 'sistema' && m.text.includes(`Nirlene respondeu a pergunta #${q1}`)));
+    await db.query('UPDATE wa_question SET answered_at=now() WHERE number=$1', [q2]);
+    ok(await call('/whatsapp/config', { token: owner, method: 'PUT', body: cfg0 }));
+  } finally {
+    await db.end();
+  }
+});
+
 console.log(`\n${passed} verificações do WhatsApp passaram.`);

@@ -22,6 +22,7 @@ export interface ConfigIa {
   ferramentas: { catalogo: boolean; carrinho: boolean; loja: boolean; conta: boolean; pedidos: boolean; funil: boolean; tarefas: boolean };
   memoriaClientes: boolean;
   baloes: boolean;
+  consultor: { ativo: boolean; nome: string; telefone: string };
   especialistas: Especialista[];
   licoes: Licao[];
   ignorados?: string[];
@@ -126,6 +127,18 @@ export function AgenteIa() {
           ))}
           <p className="text-xs text-ink-soft">Chamar a equipe está sempre ligado. Sem o catálogo, a IA não fala de preço: passa para a equipe.</p>
         </div>
+      </div>
+
+      <div className="card space-y-3 p-5">
+        <h3 className="font-display text-base text-ink">Quando a IA não souber: perguntar para a loja</h3>
+        <p className="text-sm text-ink-soft">A IA manda a pergunta, pelo WhatsApp da loja, para a pessoa abaixo e avisa a cliente que já retorna. Quando a pessoa responde a mensagem, a IA volta para a cliente com a resposta e continua a venda. Com mais de uma pergunta em aberto, basta começar a resposta com o número dela (ex.: “#12 entregamos sim”).</p>
+        <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={v.consultor?.ativo ?? false} onChange={(e) => set({ consultor: { ...(v.consultor ?? { nome: '', telefone: '' }), ativo: e.target.checked } })} /> Perguntar para a loja o que a IA não souber</label>
+        {v.consultor?.ativo && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Nome"><input className="input" value={v.consultor.nome} onChange={(e) => set({ consultor: { ...v.consultor, nome: e.target.value } })} placeholder="Nirlene" /></Field>
+            <Field label="WhatsApp (com DDD)" hint="Diferente do número da loja, que é quem envia a pergunta."><input className="input" inputMode="tel" value={v.consultor.telefone} onChange={(e) => set({ consultor: { ...v.consultor, telefone: e.target.value } })} placeholder="(84) 99999-9999" /></Field>
+          </div>
+        )}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">

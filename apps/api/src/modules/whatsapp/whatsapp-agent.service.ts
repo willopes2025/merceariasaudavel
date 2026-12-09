@@ -4,6 +4,7 @@ import { formatMoney, normalizeText, productPath } from '@mercearia/contracts';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { IaService, type BlocoFerramenta, type DefinicaoFerramenta, type MensagemFerramentas } from '../ai/ai.service';
 import { WhatsappSender } from '../notify/whatsapp.sender';
+import { phoneVariants } from '../notify/whatsapp.provider';
 import { ShopService } from '../shop/shop.service';
 import { WhatsappService } from './whatsapp.service';
 import { FunnelService } from '../funnel/funnel.service';
@@ -197,8 +198,63 @@ export class WhatsappAgentService implements OnModuleInit, OnModuleDestroy {
     const cfg = await this.wa.config(tenantId);
     const conv = await this.wa.conversa(id);
     if (!conv) return;
+    // Mensagem da pessoa da loja que responde as perguntas da IA: é resposta, não cliente.
+    if (this.ehConsultor(cfg, conv.phone)) return this.respostaDoConsultor(tenantId, slug, cfg, conv.id);
     if (!this.atende(cfg, conv)) return this.avisarForaDoHorario(tenantId, cfg, conv);
     this.agendar(tenantId, slug, id, cfg);
+  }
+
+  private ehConsultor(cfg: WaConfig, phone: string) {
+    const t = cfg.consultor.telefone;
+    if (!t) return false;
+    const minhas = new Set(phoneVariants(t));
+    return phoneVariants(phone).some((v) => minhas.has(v));
+  }
+
+  /** A pessoa da loja respondeu: acha a pergunta (#N ou a mais recente em aberto) e a IA volta ao cliente. */
+  private async respostaDoConsultor(tenantId: string, slug: string, cfg: WaConfig, consultorConvId: string) {
+    const ultima = await this.prisma.waMessage.findFirst({ where: { conversationId: consultorConvId, author: 'cliente' }, orderBy: { createdAt: 'desc' } });
+    const texto = ultima?.text?.trim() ?? '';
+    if (!texto) return;
+    const abertas = await this.prisma.waQuestion.findMany({ where: { tenantId, answeredAt: null, askedAt: { gt: new Date(Date.now() - 3 * 86400_000) } }, orderBy: { askedAt: 'desc' } });
+    if (!abertas.length) return;
+    const m = texto.match(/^#?\s*(\d{1,6})\b[\s:.-]*/);
+    const alvo = (m && abertas.find((q) => q.number === Number(m[1]))) || abertas[0]!;
+    const resposta = (m && abertas.some((q) => q.number === Number(m[1])) ? texto.slice(m[0].length) : texto).trim() || texto;
+    const marcou = await this.prisma.waQuestion.updateMany({ where: { id: alvo.id, answeredAt: null }, data: { answer: resposta.slice(0, 2000), answeredAt: new Date() } });
+    if (!marcou.count) return;
+    const nome = cfg.consultor.nome || 'A equipe';
+    await this.nota(tenantId, alvo.conversationId, `📩 ${nome} respondeu a pergunta #${alvo.number}: ${resposta}`);
+    const lead = await this.wa.conversa(alvo.conversationId);
+    let devolveu = false;
+    if (lead && this.atende(cfg, lead)) devolveu = await this.retornar(tenantId, slug, cfg, lead.id, alvo.question, resposta).catch((e) => { this.log.warn(`Retorno ${lead.id}: ${(e as Error).message}`); return false; });
+    const outras = abertas.length - 1;
+    await this.sender.sendText(cfg.consultor.telefone, devolveu ? `✅ Obrigado! Já respondi o cliente da pergunta #${alvo.number}.${outras ? ` Ainda tem ${outras} pergunta(s) em aberto.` : ''}` : `✅ Anotado na conversa do cliente (pergunta #${alvo.number}). A IA não está atendendo essa conversa agora; a equipe responde por lá.`, { tenantId, author: 'ia' }).catch(() => undefined);
+  }
+
+  /** Volta ao cliente com a resposta que a loja deu. */
+  private async retornar(tenantId: string, slug: string, cfg: WaConfig, id: string, pergunta: string, resposta: string) {
+    const conv = await this.wa.conversa(id);
+    if (!conv) return false;
+    const msgs = (await this.prisma.waMessage.findMany({ where: { conversationId: id, author: { not: 'sistema' } }, orderBy: { createdAt: 'desc' }, take: 24 })).reverse();
+    const base = msgs.map((m) => ({ role: m.author === 'cliente' ? ('user' as const) : ('assistant' as const), text: m.text }));
+    base.push({ role: 'user', text: `[Mensagem interna, não é da cliente] A equipe respondeu a sua pergunta "${pergunta}": "${resposta}". Agora volte para a cliente com essa informação, de forma natural, e continue a venda. Se a resposta não resolver, chame a equipe.` });
+    const historico = montar(base);
+    if (!historico.length) return false;
+    const c: Conversa = { tenantId, slug, id, phone: conv.phone, customerId: conv.customerId };
+    const r: Rodada = { etapas: await this.etapas(tenantId, cfg), especialista: cfg.especialistas.find((e) => e.ativo && e.id === conv.aiSpecialist) ?? null, transferencias: conv.aiTransfers, passar: null, usadas: [], passos: [] };
+    const texto = await this.pensar(cfg, c, historico, r, conv.name, cfg.memoriaClientes ? conv.aiMemory : null);
+    if (!texto) return false;
+    const baloes = cfg.baloes ? dividirBaloes(texto) : [texto];
+    for (let i = 0; i < baloes.length; i++) {
+      if (i > 0) await new Promise((ok) => setTimeout(ok, pausaEntreBaloes(baloes[i]!)));
+      await this.sender.sendText(conv.phone, baloes[i]!.slice(0, 3500), { tenantId, author: 'ia' });
+    }
+    if (r.passar) {
+      await this.prisma.waConversation.update({ where: { id }, data: { needsHuman: true, aiEnabled: false, aiPausedByHuman: false } });
+      await this.nota(tenantId, id, `🙋 A IA chamou a equipe: ${r.passar}`);
+    }
+    return true;
   }
 
   /** A IA pode atender esta conversa? No modo reserva, ela volta mesmo depois de a equipe ter respondido. */
@@ -261,6 +317,12 @@ export class WhatsappAgentService implements OnModuleInit, OnModuleDestroy {
       description: 'Passa a conversa para uma pessoa da equipe (reclamação, troca, problema com pedido ou pagamento, pedido especial, dúvida de saúde, quando a cliente pedir para falar com alguém, ou quando você não souber resolver). Escreva no motivo um resumo do que a cliente quer. Depois disso você para de responder nesta conversa.',
       input_schema: { type: 'object', properties: { motivo: { type: 'string', description: 'Resumo para a equipe' } }, required: ['motivo'] },
     });
+    if (cfg.consultor.ativo && cfg.consultor.telefone)
+      defs.push({
+        name: 'perguntar_equipe',
+        description: `Quando a cliente pergunta algo que você não sabe e que não está no catálogo, nas informações da loja nem no conhecimento (ex.: prazo ou taxa de entrega para um local, produto que não aparece, se chega reposição), pergunte para ${cfg.consultor.nome || 'a equipe'} pelo WhatsApp da loja. Escreva a pergunta completa, com o que a cliente quer. Depois diga à cliente que vai confirmar e já retorna. A resposta chega sozinha e você volta para a cliente.`,
+        input_schema: { type: 'object', properties: { pergunta: { type: 'string', description: 'A pergunta para a equipe, clara e completa' } }, required: ['pergunta'] },
+      });
     if (cfg.ferramentas.funil && r.etapas.length)
       defs.push({
         name: 'mover_lead',
@@ -304,6 +366,19 @@ export class WhatsappAgentService implements OnModuleInit, OnModuleDestroy {
             r.passar = String(input.motivo ?? '').trim().slice(0, 300) || 'A IA achou melhor uma pessoa continuar.';
             conteudo = JSON.stringify({ ok: true, orientacao: `Avise a cliente, em uma frase, que uma pessoa da equipe vai continuar o atendimento por aqui${dentroDoHorario(cfg) ? '' : ` assim que a equipe voltar (${horarioTexto(cfg)})`}.` });
             r.passos.push(`Chamou a equipe: ${r.passar}`);
+          } else if (u.name === 'perguntar_equipe') {
+            const pergunta = String(input.pergunta ?? '').trim().slice(0, 1000);
+            if (!pergunta) throw new Error('escreva a pergunta');
+            if (!c.simulado) {
+              const q = await this.prisma.waQuestion.create({ data: { tenantId: c.tenantId, conversationId: c.id, question: pergunta } });
+              const conv = await this.wa.conversa(c.id);
+              const quem = conv?.name ? `${conv.name} (+${c.phone})` : `+${c.phone}`;
+              const env = await this.sender.sendText(cfg.consultor.telefone, `❓ Pergunta #${q.number} da IA, sobre o cliente ${quem}:\n\n${pergunta}\n\nResponda esta mensagem com a resposta. Se tiver mais de uma pergunta em aberto, comece com #${q.number}.`, { tenantId: c.tenantId, author: 'ia' });
+              if (!env.ok) throw new Error('não consegui mandar a pergunta para a equipe');
+              await this.nota(c.tenantId, c.id, `❓ A IA perguntou para ${cfg.consultor.nome || 'a equipe'} (#${q.number}): ${pergunta}`);
+            }
+            conteudo = JSON.stringify({ ok: true, orientacao: 'Diga à cliente, em uma frase, que vai confirmar essa informação com a equipe e já retorna por aqui. Não invente a resposta.' });
+            r.passos.push(`Perguntou para ${cfg.consultor.nome || 'a equipe'}${c.simulado ? ' (simulado)' : ''}: ${pergunta}`);
           } else if (u.name === 'mover_lead') {
             const etapa = r.etapas.find((e) => e.name === input.etapa);
             if (!etapa) throw new Error('etapa não encontrada');
@@ -493,6 +568,7 @@ export class WhatsappAgentService implements OnModuleInit, OnModuleDestroy {
         cfg.ferramentas.catalogo ? '- Preço, oferta e disponibilidade SEMPRE vêm de buscar_produtos. Nunca invente produto, preço, prazo ou regra. Se não achar, diga e ofereça algo parecido.' : '- Você não consulta o catálogo: para preço e disponibilidade, chame a equipe.',
         cfg.ferramentas.carrinho ? '- Quando a cliente decidir o que quer, monte o carrinho com montar_carrinho e mande o link (ela finaliza lá, com retirada ou entrega e pagamento). Mostre o total e, se for menor, o total de membro, e lembre que ser membro é grátis.' : '- Quando a cliente decidir o que quer, chame a equipe para fechar o pedido.',
         '- Use as ferramentas da loja para endereço, entrega, clube, cashback e pedidos, quando estiverem disponíveis.',
+        cfg.consultor.ativo ? `- Quando não souber uma informação (entrega para um local, produto que não aparece, prazo), NÃO invente e NÃO chame a equipe: use perguntar_equipe e avise a cliente que já retorna.` : '',
         '- Chame a equipe (chamar_equipe) em: reclamação, troca/devolução, problema de pagamento ou pedido, pedido especial ou de atacado, quando a cliente pedir uma pessoa, ou quando você não souber resolver.',
         cfg.ferramentas.funil ? '- Mantenha o lead na etapa certa do funil com mover_lead (ex.: quando a pessoa mostra interesse de compra, quando você manda o carrinho, ou quando ela diz que não quer).' : '',
         cfg.ferramentas.tarefas ? '- Quando a pessoa decidir o que quer, ficar algo pendente ou você chamar a equipe, deixe uma tarefa com deixar_tarefa: resumo, o que ela quer e o próximo passo.' : '',

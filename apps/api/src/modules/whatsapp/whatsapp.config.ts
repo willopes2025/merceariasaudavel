@@ -32,6 +32,20 @@ export const ferramentasIaSchema = z.object({
 });
 export type FerramentasIa = z.infer<typeof ferramentasIaSchema>;
 
+/** Quando a IA não sabe: pergunta para esta pessoa pelo WhatsApp da marca e volta ao cliente com a resposta. */
+export const consultorSchema = z.object({
+  ativo: z.boolean().default(false),
+  nome: z.string().trim().max(60).default(''),
+  telefone: z
+    .string()
+    .trim()
+    .max(30)
+    .default('')
+    .transform((v) => v.replace(/\D/g, ''))
+    .refine((v) => !v || /^\d{10,13}$/.test(v), 'Celular com DDD, ex.: (84) 99999-9999'),
+});
+export type Consultor = z.infer<typeof consultorSchema>;
+
 /** Horário em que a equipe atende (0 = domingo). */
 export const horarioEquipeSchema = z.object({
   ativo: z.boolean().default(false),
@@ -71,11 +85,13 @@ export const waConfigSchema = z
     memoriaClientes: z.boolean().default(true),
     /** Respostas em mais de um balão (como gente digitando). */
     baloes: z.boolean().default(true),
+    consultor: consultorSchema.default({}),
     especialistas: z.array(especialistaSchema).max(12).default([]),
     licoes: z.array(licaoSchema).max(60).default([]),
     /** Números ignorados (pessoais, por exemplo): as mensagens deles não entram no atendimento. */
     ignorados: z.array(z.string().regex(/^\d{8,15}$/)).max(1000).default([]),
   })
+  .refine((c) => !c.consultor.ativo || (c.consultor.telefone && c.consultor.nome), { path: ['consultor'], message: 'Para perguntar à equipe, preencha o nome e o celular' })
   .refine((c) => c.esperaMaxS >= c.esperaMinS, { path: ['esperaMaxS'], message: 'O máximo precisa ser maior ou igual ao mínimo' })
   .refine((c) => new Set(c.especialistas.map((e) => e.id)).size === c.especialistas.length, { path: ['especialistas'], message: 'Dois especialistas com a mesma chave' });
 export type WaConfig = z.infer<typeof waConfigSchema>;

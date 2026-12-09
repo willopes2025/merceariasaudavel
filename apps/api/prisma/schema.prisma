@@ -2072,3 +2072,18 @@ model PasswordReset {
   @@index([userId, createdAt], map: "password_reset_user_idx")
   @@map("password_reset")
 }
+
+/// Pergunta que o agente de IA fez para alguém da loja (pelo WhatsApp da marca) sobre a conversa de um cliente.
+model WaQuestion {
+  id             String    @id @default(uuid())
+  tenantId       String    @map("tenant_id")
+  number         Int       @default(autoincrement())
+  conversationId String    @map("conversation_id")
+  question       String
+  answer         String?
+  askedAt        DateTime  @default(now()) @map("asked_at") @db.Timestamptz(6)
+  answeredAt     DateTime? @map("answered_at") @db.Timestamptz(6)
+
+  @@index([tenantId, answeredAt, askedAt], map: "wa_question_open_idx")
+  @@map("wa_question")
+}
