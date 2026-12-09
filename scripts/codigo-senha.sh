@@ -6,7 +6,7 @@
 # direto em "Já tenho um código" e use este código (vale 15 minutos).
 set -euo pipefail
 EMAIL="${1:?Uso: ./scripts/codigo-senha.sh nome@email.com}"
-docker exec -e ALVO="$EMAIL" mercearia-app node -e '
+cd "$(dirname "$0")/.." && docker compose -f docker-compose.prod.yml exec -T -e ALVO="$EMAIL" mercearia-app node -e '
 const { PrismaClient } = require("@prisma/client");
 const argon2 = require("argon2");
 const { randomInt } = require("node:crypto");
