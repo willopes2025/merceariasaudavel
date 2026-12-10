@@ -509,10 +509,12 @@ export class WhatsappAgentService implements OnModuleInit, OnModuleDestroy {
       } else if (resposta) {
         const baloes = cfg.baloes ? dividirBaloes(resposta) : [resposta];
         for (let i = 0; i < baloes.length; i++) {
-          if (i > 0) {
-            await new Promise((ok) => setTimeout(ok, pausaEntreBaloes(baloes[i]!)));
-            const ainda = await this.wa.conversa(id);
-            if (!ainda || !this.atende(cfg, ainda)) return;
+          if (i > 0) await new Promise((ok) => setTimeout(ok, pausaEntreBaloes(baloes[i]!)));
+          // Alguém da equipe escreveu enquanto a IA pensava (ou entre um balão e outro): a IA se cala.
+          const ainda = await this.wa.conversa(id);
+          if (!ainda || !this.atende(cfg, ainda)) {
+            await this.nota(tenantId, id, '🤖 Alguém da equipe escreveu na conversa: a IA parou e não mandou o resto da resposta.');
+            return;
           }
           await this.sender.sendText(conv.phone, baloes[i]!.slice(0, 3500), { tenantId, author: 'ia' });
         }

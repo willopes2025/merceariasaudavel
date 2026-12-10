@@ -1,7 +1,17 @@
 {
-  "atualizadoEm": "2026-12-09T17:40:00-03:00",
+  "atualizadoEm": "2026-12-10T11:20:00-03:00",
   "sistema": "mercearia.wideic.com",
   "entregas": [
+    {
+      "data": "2026-12-10",
+      "itens": [
+        {
+          "area": "WhatsApp e CRM",
+          "texto": "A IA para de falar na conversa assim que alguém da equipe escreve (pelo sistema ou pelo celular da loja) e não volta sozinha, nem pelo modo reserva. Se ela estava no meio de uma resposta, não manda o resto. Para ela voltar, clique em \"Devolver para Sol\" na conversa."
+        }
+      ],
+      "titulo": "IA do WhatsApp para quando a equipe escreve"
+    },
     {
       "data": "2026-12-09",
       "titulo": "Esqueci a senha e agente de IA vendendo",

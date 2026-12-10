@@ -113,7 +113,7 @@ export class WhatsappService implements OnModuleInit {
       const agora = new Date();
       if (m.fromMe) {
         // Alguém da equipe respondeu pelo celular da loja.
-        await this.prisma.waConversation.update({ where: { id: conv.id }, data: { lastMessageAt: agora, lastPreview: texto.slice(0, 120), aiReplies: 0, needsHuman: false, ...(cfg.pausarQuandoEquipeResponde ? { aiEnabled: false, aiPausedByHuman: true } : {}) } });
+        await this.prisma.waConversation.update({ where: { id: conv.id }, data: { lastMessageAt: agora, lastPreview: texto.slice(0, 120), aiReplies: 0, needsHuman: false, ...(cfg.pausarQuandoEquipeResponde ? { aiEnabled: false, aiPausedByHuman: false } : {}) } });
         continue;
       }
       await this.prisma.waConversation.update({
@@ -268,7 +268,7 @@ export class WhatsappService implements OnModuleInit {
 
   private async equipeEntrou(ctx: RequestContext, id: string) {
     const cfg = await this.config(ctx.tenantId);
-    await this.prisma.waConversation.update({ where: { id }, data: { aiReplies: 0, needsHuman: false, ...(cfg.pausarQuandoEquipeResponde ? { aiEnabled: false, aiPausedByHuman: true } : {}) } });
+    await this.prisma.waConversation.update({ where: { id }, data: { aiReplies: 0, needsHuman: false, ...(cfg.pausarQuandoEquipeResponde ? { aiEnabled: false, aiPausedByHuman: false } : {}) } });
   }
 
   async mudar(ctx: RequestContext, id: string, d: { status?: 'aberta' | 'resolvida'; aiEnabled?: boolean; assumir?: boolean; customerId?: string | null }) {
