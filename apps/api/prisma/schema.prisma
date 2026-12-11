@@ -1496,6 +1496,8 @@ model WaMessage {
   /// imagem | audio | video | documento | localizacao | figurinha (quando não é texto)
   media          String?
   externalId     String?  @map("external_id")
+  /// Id (no WhatsApp) da mensagem que esta responde/cita
+  quotedId       String?  @map("quoted_id")
   /// recebida | enviada | falhou
   status         String
   error          String?

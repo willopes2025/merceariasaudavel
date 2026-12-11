@@ -101,9 +101,13 @@ export class WhatsappService implements OnModuleInit {
         const t2 = await this.transcreverAudio(m.externalId, m.bruto);
         if (t2) texto = `🎤 Áudio: "${t2}"`;
       }
+      if (!m.fromMe && m.media === 'imagem' && m.externalId) {
+        const d = await this.descreverFoto(m.externalId, m.bruto);
+        if (d) texto = `📷 Foto: ${d}${m.text ? `\nLegenda: ${m.text}` : ''}`;
+      }
       try {
         await this.prisma.waMessage.create({
-          data: { tenantId: t.tenantId, conversationId: conv.id, direction: m.fromMe ? 'out' : 'in', author: m.fromMe ? 'equipe' : 'cliente', text: texto, media: m.media, externalId: m.externalId, status: m.fromMe ? 'enviada' : 'recebida' },
+          data: { tenantId: t.tenantId, conversationId: conv.id, direction: m.fromMe ? 'out' : 'in', author: m.fromMe ? 'equipe' : 'cliente', text: texto, media: m.media, externalId: m.externalId, quotedId: m.citada ?? null, status: m.fromMe ? 'enviada' : 'recebida' },
         });
       } catch (e) {
         // Já registrada (o provedor reenviou, ou é o eco de uma mensagem que o próprio sistema mandou).
@@ -114,6 +118,7 @@ export class WhatsappService implements OnModuleInit {
       if (m.fromMe) {
         // Alguém da equipe respondeu pelo celular da loja.
         await this.prisma.waConversation.update({ where: { id: conv.id }, data: { lastMessageAt: agora, lastPreview: texto.slice(0, 120), aiReplies: 0, needsHuman: false, ...(cfg.pausarQuandoEquipeResponde ? { aiEnabled: false, aiPausedByHuman: false } : {}) } });
+        await this.fecharPerguntas(t.tenantId, conv.id);
         continue;
       }
       await this.prisma.waConversation.update({
@@ -127,6 +132,33 @@ export class WhatsappService implements OnModuleInit {
       await this.prisma.waMessage.updateMany({ where: { tenantId: t.tenantId, externalId: s.externalId }, data: { status: s.failed ? 'falhou' : 'enviada', error: s.error } });
     }
     return { recebidas: novas };
+  }
+
+  /** A equipe assumiu a conversa: as perguntas da IA sobre ela deixam de esperar resposta. */
+  private async fecharPerguntas(tenantId: string, conversationId: string) {
+    await this.prisma.waQuestion.updateMany({ where: { tenantId, conversationId, answeredAt: null }, data: { answeredAt: new Date(), answer: '(a equipe assumiu a conversa)' } }).catch(() => undefined);
+  }
+
+  /** Foto que a cliente mandou vira uma descrição curta (Claude), para a equipe e a IA saberem do que se trata. */
+  private async descreverFoto(externalId: string, bruto?: unknown): Promise<string | null> {
+    const c = evoConfig();
+    if (!c || !this.ia.texto) return null;
+    try {
+      const midia = await evoBaixarMidia(c, externalId, bruto);
+      if (!midia || midia.conteudo.length > 4_500_000) return null;
+      const tipo = midia.mimetype.split(';')[0]!.trim();
+      if (!/^image\/(jpeg|png|gif|webp)$/.test(tipo)) return null;
+      const t = await this.ia.perguntar({
+        recurso: 'assistente',
+        maxTokens: 200,
+        sistema: 'Você descreve fotos que clientes mandam no WhatsApp de uma loja de alimentação saudável e suplementos. Em 1 ou 2 frases curtas, diga o que aparece: produto, marca, sabor, tamanho, preço ou texto visível (transcreva). Se for comprovante de pagamento, diga o valor, a data e para quem. Sem comentários, sem cumprimentos.',
+        mensagens: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: tipo, data: midia.conteudo.toString('base64') } }, { type: 'text', text: 'Descreva a foto.' }] }],
+      });
+      return t ? t.replace(/\s+/g, ' ').slice(0, 600) : null;
+    } catch (e) {
+      this.log.warn(`Não consegui ler a foto ${externalId}: ${(e as Error).message}`);
+      return null;
+    }
   }
 
   /** Áudio que a cliente mandou vira texto (OpenAI), para a equipe ler e a IA responder. Sem chave ou com erro, fica só "🎤 Áudio". */
@@ -269,6 +301,7 @@ export class WhatsappService implements OnModuleInit {
   private async equipeEntrou(ctx: RequestContext, id: string) {
     const cfg = await this.config(ctx.tenantId);
     await this.prisma.waConversation.update({ where: { id }, data: { aiReplies: 0, needsHuman: false, ...(cfg.pausarQuandoEquipeResponde ? { aiEnabled: false, aiPausedByHuman: false } : {}) } });
+    await this.fecharPerguntas(ctx.tenantId, id);
   }
 
   async mudar(ctx: RequestContext, id: string, d: { status?: 'aberta' | 'resolvida'; aiEnabled?: boolean; assumir?: boolean; customerId?: string | null }) {

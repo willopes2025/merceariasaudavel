@@ -1,7 +1,33 @@
 {
-  "atualizadoEm": "2026-12-10T11:20:00-03:00",
+  "atualizadoEm": "2026-12-11T15:50:00-03:00",
   "sistema": "mercearia.wideic.com",
   "entregas": [
+    {
+      "data": "2026-12-11",
+      "titulo": "Ajustes na IA do WhatsApp",
+      "itens": [
+        {
+          "area": "WhatsApp e CRM",
+          "texto": "Respostas da Nirlene às perguntas da IA: agora só contam quando ela responde tocando em \"Responder\" na mensagem da pergunta, começa com #número, ou quando só existe uma pergunta aberta feita há pouco. As outras mensagens dela para o número da loja ficam como conversa normal (antes viravam resposta de pergunta e ela recebia \"Anotado\" a cada mensagem)."
+        },
+        {
+          "area": "WhatsApp e CRM",
+          "texto": "Quando a equipe assume uma conversa, as perguntas da IA sobre aquela cliente param de esperar resposta (as que estavam acumuladas foram fechadas)."
+        },
+        {
+          "area": "WhatsApp e CRM",
+          "texto": "A IA agora vê as fotos: a foto que a cliente manda vira uma descrição na conversa (📷 Foto: ...), com produto, preço ou valor do comprovante, e a IA responde pelo conteúdo."
+        },
+        {
+          "area": "WhatsApp e CRM",
+          "texto": "Clientes que chegam pelo anúncio (\"Posso ter mais informações sobre isto?\"): a conversa mostra de qual anúncio veio e a IA responde direto sobre aquele produto, sem perguntar qual é."
+        },
+        {
+          "area": "WhatsApp e CRM",
+          "texto": "A IA não responde mais propaganda e mensagens automáticas de outras empresas (fornecedores, marcas, listas de transmissão)."
+        }
+      ]
+    },
     {
       "data": "2026-12-10",
       "itens": [

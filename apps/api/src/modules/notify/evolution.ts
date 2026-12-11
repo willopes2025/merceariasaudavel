@@ -90,12 +90,18 @@ export function evoLer(body: unknown): Inbound[] {
     if (msg.reactionMessage || msg.protocolMessage) continue;
     const doc = msg.documentMessage ?? msg.documentWithCaptionMessage?.message?.documentMessage;
     const media = msg.imageMessage ? 'imagem' : msg.stickerMessage ? 'figurinha' : msg.audioMessage ? 'audio' : msg.videoMessage ? 'video' : doc ? 'documento' : msg.locationMessage ? 'localizacao' : msg.contactMessage || msg.contactsArrayMessage ? 'contato' : null;
-    const text = String(
+    let text = String(
       msg.conversation ?? msg.extendedTextMessage?.text ?? msg.imageMessage?.caption ?? msg.videoMessage?.caption ?? doc?.caption ?? doc?.fileName ??
         msg.buttonsResponseMessage?.selectedDisplayText ?? msg.listResponseMessage?.title ?? '',
     ).trim();
+    // Quem respondeu citando uma mensagem, e quem chegou por anúncio (Clique para WhatsApp).
+    const ctx = (d.contextInfo ?? (Object.values(msg).find((v: any) => v && typeof v === 'object' && v.contextInfo) as any)?.contextInfo ?? {}) as Record<string, any>;
+    const citada = ctx.stanzaId ? String(ctx.stanzaId) : null;
+    const ad = ctx.externalAdReply as Record<string, any> | undefined;
+    const anuncio = ad && (ad.title || ad.body) ? `[Veio do anúncio: ${[ad.title, ad.body].filter(Boolean).map((x) => String(x).trim()).join(' — ').slice(0, 400)}]` : '';
+    if (anuncio) text = text ? `${text}\n\n${anuncio}` : anuncio;
     if (!text && !media) continue;
-    out.push({ externalId: k.id ? String(k.id) : null, phone, name: d.pushName ? String(d.pushName).slice(0, 80) : null, text, media, fromMe: !!k.fromMe, ...(media ? { bruto: { key: k, message: msg } } : {}) });
+    out.push({ externalId: k.id ? String(k.id) : null, phone, name: d.pushName ? String(d.pushName).slice(0, 80) : null, text, media, fromMe: !!k.fromMe, citada, ...(media ? { bruto: { key: k, message: msg } } : {}) });
   }
   return out;
 }

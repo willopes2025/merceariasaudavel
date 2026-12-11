@@ -16,6 +16,8 @@ export interface Inbound {
   fromMe: boolean;
   /** Evolution: a mensagem como veio (key + message), para baixar a mídia sem depender do banco dela. */
   bruto?: unknown;
+  /** Id da mensagem que esta cita (respondeu tocando em "Responder"). */
+  citada?: string | null;
 }
 
 /** Atualização de entrega (Meta): mensagem que falhou depois de aceita. */

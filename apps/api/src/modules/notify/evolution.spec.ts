@@ -94,12 +94,15 @@ describe('Evolution API', () => {
         { key: { id: 'D', remoteJid: '558488887777@s.whatsapp.net', fromMe: true }, message: { extendedTextMessage: { text: 'Temos sim' } } },
       ],
     });
-    expect(lidas.map(({ bruto: _b, ...r }) => r)).toEqual([
+    expect(lidas.map(({ bruto: _b, citada: _c, ...r }) => r)).toEqual([
       { externalId: 'A', phone: '558488887777', name: 'Ana', text: 'Tem whey?', media: null, fromMe: false },
       { externalId: 'B', phone: '558477776666', name: null, text: 'esse', media: 'imagem', fromMe: false },
       { externalId: 'D', phone: '558488887777', name: null, text: 'Temos sim', media: null, fromMe: true },
     ]);
     expect(lidas[1]!.bruto).toBeTruthy();
+    const [ad] = evoLer({ event: 'messages.upsert', data: { key: { id: 'Z', remoteJid: '558491112222@s.whatsapp.net' }, message: { extendedTextMessage: { text: 'Posso ter mais informações sobre isto?', contextInfo: { stanzaId: 'Q1', externalAdReply: { title: 'Best Whey 900g', body: 'De 339,90 por 237,93' } } } } } });
+    expect(ad!.citada).toBe('Q1');
+    expect(ad!.text).toContain('[Veio do anúncio: Best Whey 900g — De 339,90 por 237,93]');
     expect(evoLer({ event: 'connection.update', data: {} })).toEqual([]);
   });
 
