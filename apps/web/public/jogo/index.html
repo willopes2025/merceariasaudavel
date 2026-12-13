@@ -182,7 +182,7 @@ function maskPhone(s){
 function fmtDay(ts){ const d=new Date(ts); const p=n=>String(n).padStart(2,"0"); return p(d.getDate())+"/"+p(d.getMonth()+1)+"/"+d.getFullYear(); }
 /* ================= servidor ================= */
 const LVL = ["Fácil","Médio","Difícil","Muito difícil"];
-const AIM_STEPS = { completa:54, curta:16, nenhuma:0 };
+const AIM_STEPS = { completa:96, curta:32, nenhuma:0 };
 const SLUG = (new URLSearchParams(location.search).get("loja") || "mercearia-saudavel").toLowerCase();
 const API = "/v1/game-play/" + encodeURIComponent(SLUG);
 let cfg = null;   // níveis, prêmios e textos (definidos no sistema da loja)
@@ -577,7 +577,7 @@ function draw(){
     if(g.state==="drag"){
       let vx=-g.pull.x*POWER, vy=-g.pull.y*POWER, px=hx, py=hy;
       for(let i=1;i<=g.aimN;i++){ vx*=(1-FA); vy=vy*(1-FA)+GSTEP; px+=vx; py+=vy; if(py>GY-HR) break;
-        if(i%4===0){ c.fillStyle="rgba(58,34,25,"+(.6-i*.008)+")"; c.beginPath(); c.arc(px,py,4.2-i*.04,0,7); c.fill(); } }
+        if(i%4===0){ const k=i/g.aimN; c.fillStyle="rgba(58,34,25,"+(.65-k*.4)+")"; c.beginPath(); c.arc(px,py,(4.6-k*2)/Math.min(1,scale),0,7); c.fill(); } }
     }
     drawHero(c,heroKind(g.shot),hx,hy,HR,Math.atan2(-g.pull.y,-g.pull.x)*.25);
   }
@@ -635,7 +635,7 @@ cv.addEventListener("pointerdown", e=>{
 });
 cv.addEventListener("pointermove", e=>{
   if(!G || G.state!=="drag") return;
-  const p=ptr(e); const sx=(p.x-G.down.x)/scale, sy=(p.y-G.down.y)/scale; let dx = rot ? sy : sx, dy = rot ? -sx : sy;
+  const p=ptr(e); const ds=Math.max(scale,1.5), sx=(p.x-G.down.x)/ds, sy=(p.y-G.down.y)/ds;   // puxada sempre com curso longo do dedo: mira mais fina let dx = rot ? sy : sx, dy = rot ? -sx : sy;
   const L=Math.hypot(dx,dy); if(L>MAXPULL){ dx*=MAXPULL/L; dy*=MAXPULL/L; }
   if(AY+dy>GY-HR) dy=GY-HR-AY;
   G.pull={x:dx,y:dy};
