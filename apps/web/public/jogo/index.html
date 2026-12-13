@@ -409,6 +409,9 @@ function removeDead(){
   }
   G.dead.length=0;
 }
+const ALL_X0 = 30;   // borda esquerda da vista completa (o herói puxado para trás ainda cabe)
+function allIn(){ return cw>ch; }
+function allX(){ return clamp(ALL_X0, 0, Math.max(0, W-viewW())); }
 function viewW(){ return cw/scale; }
 function groundPx(){ return ch*cropY; }   // onde o chão fica na tela
 function viewTop(){ return GY - groundPx()/scale; }
@@ -437,7 +440,7 @@ function step(){
   let target = g.cam.x;
   if(g.state==="intro"){
     target = g.t<95 ? camMax() : camMin();
-    if(g.t>95 && Math.abs(g.cam.x-camMin())<4){ g.state="aim"; $("tip").style.opacity=1; }
+    if(g.t>95 && Math.abs(g.cam.x-(allIn() ? allX() : camMin()))<4){ g.state="aim"; $("tip").style.opacity=1; }
   } else if(g.state==="aim"||g.state==="drag"){
     target = camMin();
   } else if(g.state==="fly"){
@@ -466,9 +469,12 @@ function step(){
   // zoom: de perto na mira e no voo; aberto (cabendo a estrutura) na apresentação e depois do tiro
   const wide = g.state==="settle" || g.state==="over" || (g.state==="intro" && g.t<95);
   const zFit = Math.min(1, cw/base/(g.span[1]-g.span[0]));
-  const tz = wide ? zFit : 1;
+  // deitado: depois da apresentação, estilingue e gulosos ficam juntos na tela o tempo todo
+  const all = allIn(), intro = g.state==="intro" && g.t<95;
+  const tz = all ? (intro ? zFit : Math.min(1, cw/base/(g.span[1]-ALL_X0))) : (wide ? zFit : 1);
   g.cam.z += (tz-g.cam.z)*.08; scale = base*g.cam.z;
-  if(wide && zFit<1) target = clamp((g.span[0]+g.span[1])/2 - viewW()/2, camMin(), camMax());
+  if(all ? intro : (wide && zFit<1)) target = clamp((g.span[0]+g.span[1])/2 - viewW()/2, camMin(), camMax());
+  else if(all) target = allX();
   g.cam.x += (target-g.cam.x)*.07;
   // vertical: só sai do chão quando o herói voa acima do topo da tela
   const ty = g.state==="fly" && g.hero ? Math.max(0, viewTop() - (g.hero.position.y - 90)) : 0;
@@ -598,7 +604,7 @@ function draw(){
   for(const f of g.floats){ c.globalAlpha=Math.min(1,f.life/25); c.lineWidth=6; c.strokeStyle="#fff"; c.strokeText(f.txt,f.x,f.y); c.fillStyle="#B74631"; c.fillText(f.txt,f.x,f.y); }
   c.globalAlpha=1;
   // seta para os gulosos quando estão fora da tela
-  if((g.state==="aim"||g.state==="drag") && viewW()<W-40){
+  if(!allIn() && (g.state==="aim"||g.state==="drag") && viewW()<W-40){
     const ax=x1-34, ay=viewTop()+ch*.3/scale+Math.sin(g.t/10)*6;
     c.fillStyle="rgba(183,70,49,.9)"; c.beginPath(); c.moveTo(ax+20,ay); c.lineTo(ax,ay-14); c.lineTo(ax,ay+14); c.fill();
     c.font="700 15px 'DM Sans', sans-serif"; c.textAlign="right"; c.fillText("gulosos", ax-8, ay+5);
