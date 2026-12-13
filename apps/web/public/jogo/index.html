@@ -185,14 +185,38 @@ async function call(path, body){
 
 /* ================= som ================= */
 let AC = null, soundOn = true;
-function initAudio(){ try{ AC = AC || new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==="suspended") AC.resume(); }catch(e){ AC=null; } }
+let OUTN = null, hush = null;
+/* Precisa partir de um toque. No iPhone, som feito pelo site fica mudo com a chave lateral no silencioso; tocar um
+   áudio comum (em silêncio) e pedir a sessão "playback" faz os efeitos saírem mesmo assim. */
+function initAudio(){
+  try{
+    try{ if(navigator.audioSession) navigator.audioSession.type = "playback"; }catch(_){}
+    if(!AC){
+      AC = new (window.AudioContext||window.webkitAudioContext)();
+      const g = AC.createGain(); g.gain.value = 2.6;
+      const comp = AC.createDynamicsCompressor();
+      g.connect(comp).connect(AC.destination); OUTN = g;
+    }
+    if(AC.state!=="running") AC.resume();
+    const b = AC.createBufferSource(); b.buffer = AC.createBuffer(1,1,22050); b.connect(AC.destination); b.start(0);
+    if(!hush){
+      const n=2205, wav=new Uint8Array(44+n), dv=new DataView(wav.buffer), w=(o,t)=>{ for(let i=0;i<t.length;i++) wav[o+i]=t.charCodeAt(i); };
+      w(0,"RIFF"); dv.setUint32(4,36+n,true); w(8,"WAVEfmt "); dv.setUint32(16,16,true); dv.setUint16(20,1,true); dv.setUint16(22,1,true);
+      dv.setUint32(24,22050,true); dv.setUint32(28,22050,true); dv.setUint16(32,1,true); dv.setUint16(34,8,true); w(36,"data"); dv.setUint32(40,n,true); wav.fill(128,44);
+      hush = new Audio(URL.createObjectURL(new Blob([wav],{type:"audio/wav"}))); hush.loop = true; hush.setAttribute("playsinline","");
+    }
+    if(soundOn && hush.paused){ const r = hush.play(); if(r && r.catch) r.catch(()=>{}); }
+  }catch(e){}
+}
+document.addEventListener("visibilitychange", ()=>{ if(document.hidden && hush) hush.pause(); });
 function beep(f1, f2, dur, type, vol){
   if(!AC || !soundOn) return;
   try{
+    if(AC.state!=="running") AC.resume();
     const o=AC.createOscillator(), g=AC.createGain(), t=AC.currentTime;
     o.type=type||"sine"; o.frequency.setValueAtTime(f1,t); o.frequency.exponentialRampToValueAtTime(Math.max(30,f2),t+dur);
     g.gain.setValueAtTime(vol||.15,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
-    o.connect(g).connect(AC.destination); o.start(t); o.stop(t+dur+.02);
+    o.connect(g).connect(OUTN||AC.destination); o.start(t); o.stop(t+dur+.02);
   }catch(e){}
 }
 const sfx = {
@@ -688,7 +712,7 @@ $("form").addEventListener("submit", async e=>{
   session = { player:{ name, phone }, won:false };
   chooseLevel();
 });
-$("snd").addEventListener("click", ()=>{ soundOn=!soundOn; $("snd").textContent = soundOn?"🔊":"🔇"; if(soundOn) initAudio(); });
+$("snd").addEventListener("click", ()=>{ soundOn=!soundOn; $("snd").textContent = soundOn?"🔊":"🔇"; if(soundOn){ initAudio(); sfx.pop(); } else if(hush) hush.pause(); });
 
 function report(tried, final){
   const cleared = session.won ? tried : 0;
@@ -707,7 +731,7 @@ function chooseLevel(){
   cfg.levels.forEach((l,i)=>{
     if(!l.on) return;
     const info = l.shots+(l.shots>1?" tiros":" tiro")+(l.aim==="nenhuma"?" · sem mira":l.aim==="curta"?" · mira curta":"");
-    card.append(h("button",{class:"lvl"+(l.out?" out":""), disabled:l.out?"":null, onclick:()=>{ goFull(true); show("game"); startGame(session.player, i); }},
+    card.append(h("button",{class:"lvl"+(l.out?" out":""), disabled:l.out?"":null, onclick:()=>{ goFull(true); initAudio(); show("game"); startGame(session.player, i); }},
       h("span",{class:"lvl-n",text:"Nível "+(i+1)+" · "+LVL[i]}),
       h("span",{class:"lvl-p",text:l.out ? "Esgotado" : (l.prize || "Prêmio surpresa")}),
       h("span",{class:"lvl-i",text:info})));
