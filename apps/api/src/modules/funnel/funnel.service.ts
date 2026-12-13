@@ -469,6 +469,28 @@ export class FunnelService {
     return novo;
   }
 
+  /**
+   * Contato que chegou por fora do WhatsApp (jogo, indicação…): une ao card aberto que já existir
+   * para essa cliente ou celular, em qualquer funil; sem card, cria em "Novo contato" do atendimento.
+   */
+  async vincularContato(tenantId: string, d: { name: string; phone: string; customerId: string; source: string; texto: string }) {
+    const fim = d.phone.replace(/\D/g, '').slice(-8);
+    const aberto = await this.prisma.deal.findFirst({
+      where: { tenantId, status: 'aberto', OR: [{ customerId: d.customerId }, ...(fim.length === 8 ? [{ phone: { endsWith: fim } }] : [])] },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (aberto) {
+      if (!aberto.customerId) await this.prisma.deal.update({ where: { id: aberto.id }, data: { customerId: d.customerId } });
+      await this.evento(tenantId, aberto.id, 'sistema', d.texto, null);
+      return aberto;
+    }
+    const a = await this.etapasAtendimento(tenantId);
+    const inicio = a && (a.etapas.find((e) => e.key === 'novo') ?? a.etapas[0]);
+    if (!a || !inicio) return null;
+    const conv = await this.prisma.waConversation.findFirst({ where: { tenantId, phone: { endsWith: fim } }, select: { id: true } });
+    return this.novo(tenantId, { funnelId: a.funil.id, stage: inicio, title: d.name, phone: d.phone, customerId: d.customerId, conversationId: conv?.id ?? null, source: d.source, texto: d.texto });
+  }
+
   // ───────────── Para o agente de IA do WhatsApp ─────────────
 
   /** Etapas do funil de atendimento (a IA move o card por elas). */

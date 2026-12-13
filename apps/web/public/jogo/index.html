@@ -716,6 +716,9 @@ async function loadCfg(){
   applyCfgToStart();
 }
 $("fPhone").addEventListener("input", e=>{ e.target.value = maskPhone(e.target.value); });
+// Convite mandado pela loja no WhatsApp: o link já traz nome e celular.
+(function(){ const q=new URLSearchParams(location.search); const n=(q.get("n")||"").trim().slice(0,60), t=digits(q.get("t")||"");
+  if(n) $("fName").value=n; if(t.length>=10&&t.length<=11) $("fPhone").value=maskPhone(t); })();
 $("form").addEventListener("submit", async e=>{
   e.preventDefault();
   const err = $("fErr"), btn = $("playBtn");

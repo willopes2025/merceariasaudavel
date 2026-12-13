@@ -215,3 +215,10 @@ export interface GameOverview {
   /** Quantos presentes já saíram (com o nome atual do presente). */
   giftsGiven: number;
 }
+
+/** A equipe manda o jogo para o WhatsApp de alguém (pela aba do jogo no sistema). */
+export const gameInviteSchema = z.object({
+  name: z.string().trim().min(2, 'Escreva o nome').max(60),
+  phone: gamePhone('Digite o WhatsApp com DDD'),
+});
+export type GameInviteInput = z.infer<typeof gameInviteSchema>;
