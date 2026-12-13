@@ -2089,3 +2089,66 @@ model WaQuestion {
   @@index([tenantId, answeredAt, askedAt], map: "wa_question_open_idx")
   @@map("wa_question")
 }
+
+/// Jogo do estilingue (/jogo): níveis, prêmios e regras da loja (uma linha por organização).
+model GameSettings {
+  tenantId  String   @id @map("tenant_id")
+  config    Json
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("game_settings")
+}
+
+/// Cada partida do jogo: quem jogou, até onde foi e o prêmio (com código para o caixa).
+model GamePlay {
+  id           String    @id @default(uuid())
+  tenantId     String    @map("tenant_id")
+  name         String
+  phone        String
+  /// Segredo da partida: só quem começou consegue mandar o resultado.
+  token        String
+  levelCleared Int       @default(0) @map("level_cleared")
+  levelTried   Int       @default(0) @map("level_tried")
+  /// L1..L4 (nível) ou L0 (consolação).
+  prizeKey     String?   @map("prize_key")
+  prizeName    String?   @map("prize_name")
+  prizeDesc    String?   @map("prize_desc")
+  code         String?
+  validUntil   DateTime? @map("valid_until") @db.Timestamptz(6)
+  finishedAt   DateTime? @map("finished_at") @db.Timestamptz(6)
+  redeemedAt   DateTime? @map("redeemed_at") @db.Timestamptz(6)
+  redeemedById String?   @map("redeemed_by_id")
+  /// Tinha presente para mandar quando ganhou: o código só aparece depois de indicar alguém.
+  giftRequired Boolean   @default(false) @map("gift_required")
+  /// Liberada pela equipe: deixa de contar no limite por celular.
+  releasedAt   DateTime? @map("released_at") @db.Timestamptz(6)
+  ip           String?
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([tenantId, code], map: "game_play_tenant_code_key")
+  @@index([tenantId, createdAt], map: "game_play_tenant_created_idx")
+  @@index([tenantId, phone, createdAt], map: "game_play_tenant_phone_idx")
+  @@map("game_play")
+}
+
+/// Presente que uma ganhadora do jogo mandou para outra pessoa (um por partida).
+model GameGift {
+  id           String    @id @default(uuid())
+  tenantId     String    @map("tenant_id")
+  playId       String    @unique @map("play_id")
+  fromName     String    @map("from_name")
+  name         String
+  phone        String
+  prizeName    String    @map("prize_name")
+  prizeDesc    String?   @map("prize_desc")
+  code         String
+  validUntil   DateTime  @map("valid_until") @db.Timestamptz(6)
+  redeemedAt   DateTime? @map("redeemed_at") @db.Timestamptz(6)
+  redeemedById String?   @map("redeemed_by_id")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([tenantId, code], map: "game_gift_tenant_code_key")
+  @@index([tenantId, createdAt], map: "game_gift_tenant_created_idx")
+  @@index([tenantId, phone], map: "game_gift_tenant_phone_idx")
+  @@map("game_gift")
+}

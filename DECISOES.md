@@ -193,3 +193,17 @@ Leia antes de mexer. Cada linha é uma decisão já tomada; mudar exige combinar
   para orçar também o que vem das vendas.
 - Disparo congela a lista na hora do envio e confere de novo, pessoa a pessoa, se ela ainda aceita mensagens.
 - Correção: a recompra contava como dia seguinte toda venda feita depois das 18h (fuso aplicado duas vezes).
+
+## Jogo do estilingue
+- Página pública em `/jogo` (arquivo único em `apps/web/public/jogo`, sem login); a gestão fica em Crescer › Jogo do
+  estilingue. A fase roda no celular, mas prêmio, estoque, chance e limite por celular são decididos no servidor.
+- Quatro níveis fixos, um prêmio por nível; a cliente leva o do nível mais alto que venceu. Os prêmios nascem vazios:
+  quem define é a Mercearia.
+- Com o presente ligado, o código do prêmio só aparece depois que a ganhadora informa nome e celular de outra pessoa.
+  O sistema não manda mensagem para a presenteada: quem avisa é a ganhadora, pelo WhatsApp dela (link pronto).
+  Cada celular só pode ter um presente esperando retirada, e ninguém presenteia o próprio número.
+- Estoque é contado pelo nome atual do prêmio (trocar o nome zera a contagem). A equipe pode liberar um celular para
+  jogar de novo. O tempo mínimo por nível só dificulta fraude simples, não é garantia.
+- Participantes e presenteadas não entram no cadastro de clientes nem em disparos (a presenteada não deu aceite).
+- A bateria `npm run e2e` não passa inteira com uma única configuração da API: controle, pagamento, iFood e suporte
+  pedem variáveis de teste (TRAFFIC_SECRET, PUBLIC_URL, IFOOD_PROVIDER, HUB_*) e integrações pede que elas não existam.

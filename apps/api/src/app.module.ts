@@ -41,6 +41,7 @@ import { SupportModule } from './modules/support/support.module';
 import { IntegrationsModule } from './modules/integrations/integrations.module';
 import { FunnelModule } from './modules/funnel/funnel.module';
 import { BroadcastModule } from './modules/broadcast/broadcast.module';
+import { GameModule } from './modules/game/game.module';
 
 /**
  * Mercearia Saudável — Fase 1 (loja física): acesso, clientes e clube,
@@ -87,6 +88,7 @@ import { BroadcastModule } from './modules/broadcast/broadcast.module';
     SupportModule,
     IntegrationsModule,
     FunnelModule,
+    GameModule,
   ],
   controllers: [HealthController],
   providers: [

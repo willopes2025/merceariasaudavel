@@ -98,6 +98,17 @@ function serveWebApps(app: NestExpressApplication): void {
     }
   });
 
+  // Jogo do estilingue: página própria (um arquivo só, sem o sistema), em /jogo.
+  const web = bundles.find((b) => b.prefix === '/');
+  const gamePage = web ? join(web.dir, 'jogo', 'index.html') : null;
+  if (gamePage && existsSync(gamePage)) {
+    app.use((request: Request, response: Response, next: NextFunction) => {
+      if (request.method !== 'GET' || (request.path !== '/jogo' && request.path !== '/jogo/')) return next();
+      response.setHeader('Cache-Control', 'no-cache');
+      return response.sendFile(gamePage);
+    });
+  }
+
   // Rota de aplicação (/configuracoes/lojas) devolve o index.html — sem isso,
   // recarregar a página daria 404.
   app.use((request: Request, response: Response, next: NextFunction) => {

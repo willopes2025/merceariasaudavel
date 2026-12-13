@@ -53,6 +53,7 @@ const PurchaseOrdersScreen = screen(() => import('./screens/purchasing/Purchasin
 const DeliveriesScreen = screen(() => import('./screens/delivery/DeliveryScreens'), (m) => m.DeliveriesScreen);
 const DeliverySettingsScreen = screen(() => import('./screens/delivery/DeliveryScreens'), (m) => m.DeliverySettingsScreen);
 const AssistantScreen = screen(() => import('./screens/assistant/AssistantScreen'), (m) => m.AssistantScreen);
+const GameScreen = screen(() => import('./screens/game/GameScreen'), (m) => m.GameScreen);
 const PartnersScreen = screen(() => import('./screens/partners/PartnersScreens'), (m) => m.PartnersScreen);
 const KitsScreen = screen(() => import('./screens/partners/PartnersScreens'), (m) => m.KitsScreen);
 const Storefront = screen(() => import('./shop/Storefront'), (m) => m.Storefront);
@@ -197,6 +198,7 @@ export function App() {
             <Route path="whatsapp" element={<ParaOFunil />} />
             <Route path="funil" element={<FunnelScreen />} />
             <Route path="funil/card/:id" element={<DealPage />} />
+            <Route path="jogo-estilingue" element={<GameScreen />} />
             <Route path="parceiros" element={<PartnersScreen />} />
             <Route path="kits" element={<KitsScreen />} />
             <Route path="inteligencia-estoque" element={<StockIntelScreen />} />

@@ -1,7 +1,25 @@
 {
-  "atualizadoEm": "2026-12-11T15:50:00-03:00",
+  "atualizadoEm": "2026-12-13T12:00:00-03:00",
   "sistema": "mercearia.wideic.com",
   "entregas": [
+    {
+      "data": "2026-12-13",
+      "titulo": "Jogo do estilingue",
+      "itens": [
+        {
+          "area": "Marketing e campanhas",
+          "texto": "Jogo do estilingue para as clientes jogarem no celular, em mercearia.wideic.com/jogo. Para jogar, a cliente informa nome e celular. São quatro níveis (fácil, médio, difícil e muito difícil), cada um com seu prêmio; ela leva o prêmio do nível mais alto que vencer e recebe um código para mostrar no caixa."
+        },
+        {
+          "area": "Marketing e campanhas",
+          "texto": "Presente para outra pessoa: antes de ver o código do prêmio, a ganhadora informa nome e celular de alguém para presentear. A presenteada ganha um código próprio, e a ganhadora avisa pelo WhatsApp dela com a mensagem já pronta. Liga e desliga na tela do jogo."
+        },
+        {
+          "area": "Marketing e campanhas",
+          "texto": "Nova tela Crescer › Jogo do estilingue: define o prêmio, o estoque, a chance, os tiros e a mira de cada nível, o limite por celular (uma vez por dia, uma vez só ou livre) e a validade dos códigos. Mostra quem jogou, quantas passaram de cada nível, e tem os botões para marcar prêmio e presente como entregues e para liberar um celular para jogar de novo."
+        }
+      ]
+    },
     {
       "data": "2026-12-11",
       "titulo": "Ajustes na IA do WhatsApp",
@@ -438,6 +456,12 @@
       "titulo": "Resposta em áudio do agente de IA",
       "texto": "Ouvir áudio da cliente e responder por áudio, como na Aritana.",
       "quem": "Wide",
+      "situacao": "aguardando"
+    },
+    {
+      "titulo": "Prêmios do jogo do estilingue",
+      "texto": "O jogo está pronto, mas sem prêmios. Definir o prêmio de cada nível e o presente para a pessoa indicada em Crescer › Jogo do estilingue antes de divulgar o link.",
+      "quem": "Mercearia",
       "situacao": "aguardando"
     }
   ]

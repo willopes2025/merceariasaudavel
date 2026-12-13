@@ -71,6 +71,7 @@ export const NAV: NavGroup[] = [
       { label: 'Funil (WhatsApp, IA e CRM)', path: '/funil', phase: 0, permission: 'customer.view' },
       { label: 'Recompra e relacionamento', path: '/recompra', phase: 0, permission: 'customer.view' },
       { label: 'Campanhas e cupons', path: '/campanhas', phase: 0, permission: 'campaign.manage' },
+      { label: 'Jogo do estilingue', path: '/jogo-estilingue', phase: 0, permission: 'customer.view' },
       { label: 'Parceiros (nutris e personais)', path: '/parceiros', phase: 0, permission: 'partner.manage' },
       { label: 'Kits', path: '/kits', phase: 0, permission: 'partner.manage' },
       { label: 'Disparos e anúncios', path: '/disparos', phase: 0, permission: 'campaign.manage' },
