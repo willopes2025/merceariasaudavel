@@ -623,10 +623,10 @@ function updateHud(){
 
 /* ================= fluxo ================= */
 /* Tela cheia e deitada. Precisa partir de um toque; onde o navegador não deixa (iPhone), o jogo segue normal. */
-function goFull(){
+function goFull(turn){
   try{
     const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
-    const lock = ()=>{ try{ const r = screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape"); if(r && r.catch) r.catch(()=>{}); }catch(_){} };
+    const lock = ()=>{ if(!turn) return; try{ const r = screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape"); if(r && r.catch) r.catch(()=>{}); }catch(_){} };
     if(document.fullscreenElement || document.webkitFullscreenElement || !req){ lock(); return; }
     const r = req.call(el, { navigationUI:"hide" });
     if(r && r.then) r.then(lock).catch(()=>{}); else lock();
@@ -676,7 +676,8 @@ $("form").addEventListener("submit", async e=>{
   if(name.length<2){ err.textContent="Escreva seu nome para jogar."; $("fName").focus(); return; }
   if(phone.length<10 || phone.length>11){ err.textContent="Digite seu WhatsApp com DDD, por exemplo (84) 90000-0000."; $("fPhone").focus(); return; }
   err.textContent="";
-  goFull();
+  if(document.activeElement && document.activeElement.blur) document.activeElement.blur();   // fecha o teclado: a escolha do nível não pode ficar atrás dele
+  goFull(false);
   initAudio();
   btn.disabled = true; btn.textContent = "Entrando...";
   try{
@@ -706,7 +707,7 @@ function chooseLevel(){
   cfg.levels.forEach((l,i)=>{
     if(!l.on) return;
     const info = l.shots+(l.shots>1?" tiros":" tiro")+(l.aim==="nenhuma"?" · sem mira":l.aim==="curta"?" · mira curta":"");
-    card.append(h("button",{class:"lvl"+(l.out?" out":""), disabled:l.out?"":null, onclick:()=>{ goFull(); show("game"); startGame(session.player, i); }},
+    card.append(h("button",{class:"lvl"+(l.out?" out":""), disabled:l.out?"":null, onclick:()=>{ goFull(true); show("game"); startGame(session.player, i); }},
       h("span",{class:"lvl-n",text:"Nível "+(i+1)+" · "+LVL[i]}),
       h("span",{class:"lvl-p",text:l.out ? "Esgotado" : (l.prize || "Prêmio surpresa")}),
       h("span",{class:"lvl-i",text:info})));
