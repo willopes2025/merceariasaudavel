@@ -1,5 +1,5 @@
 {
-  "atualizadoEm": "2026-12-13T16:00:00-03:00",
+  "atualizadoEm": "2026-12-13T17:00:00-03:00",
   "sistema": "mercearia.wideic.com",
   "entregas": [
     {
@@ -21,6 +21,18 @@
         {
           "area": "Marketing e campanhas",
           "texto": "A fase do jogo é jogada com o celular deitado e ocupa a tela inteira, com os personagens maiores. Nome e celular continuam sendo digitados com o celular em pé; ao começar a fase, ela já aparece deitada. Nível com prêmio sem estoque aparece como esgotado."
+        },
+        {
+          "area": "Campanhas",
+          "texto": "Jogo do Estilingue ligado ao cadastro: quem joga vira cliente (ou se junta à cliente que já existe pelo celular) e entra no funil de atendimento, ou ganha uma anotação no card que já existir. O prêmio ganho também fica anotado no card."
+        },
+        {
+          "area": "Campanhas",
+          "texto": "Quem é indicado no jogo para ganhar o presente vira cliente, entra no funil e recebe no WhatsApp da loja a mensagem com o presente, o código, a validade e o link da loja online."
+        },
+        {
+          "area": "Campanhas",
+          "texto": "Na tela do jogo, \"Mandar o jogo pelo WhatsApp\": digite nome e celular e a pessoa recebe o link do jogo já com os dados preenchidos (e já fica cadastrada)."
         }
       ]
     },

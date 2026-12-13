@@ -1,5 +1,5 @@
 import { randomBytes, randomInt } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
   GAME_DEFAULTS,
@@ -18,7 +18,11 @@ import {
   type GameSettings,
   type GameStartInput,
   type GameStartResult,
+  type GameInviteInput,
+  normalizeText,
 } from '@mercearia/contracts';
+import { FunnelService } from '../funnel/funnel.service';
+import { WhatsappSender } from '../notify/whatsapp.sender';
 import { AuditService } from '../../common/audit.service';
 import { ConflictError, DomainError, NotFoundError } from '../../common/errors/domain-error';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -50,12 +54,15 @@ type Db = Pick<PrismaService, 'gameSettings' | 'gamePlay' | 'gameGift'>;
  */
 @Injectable()
 export class GameService {
+  private readonly log = new Logger(GameService.name);
   private readonly tenants = new Map<string, { at: number; value: GameTenant }>();
   private readonly starts = new Map<string, { count: number; first: number }>();
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly funil: FunnelService,
+    private readonly zap: WhatsappSender,
   ) {}
 
   private async tenant(slug: string): Promise<GameTenant> {
@@ -109,6 +116,7 @@ export class GameService {
       if (played) throw new ConflictError('GAME_ALREADY_PLAYED', s.limit === 'dia' ? 'Este telefone já jogou hoje. Volte amanhã!' : 'Este telefone já participou da promoção.');
     }
     const play = await this.prisma.gamePlay.create({ data: { tenantId: t.tenantId, name: input.name, phone: input.phone, token: randomBytes(16).toString('hex'), ip } });
+    void this.contato(t.tenantId, input.name, input.phone, 'Jogou o Jogo do Estilingue.');
     return { playId: play.id, token: play.token };
   }
 
@@ -127,7 +135,9 @@ export class GameService {
     }
     for (let attempt = 0; ; attempt++) {
       try {
-        return this.toResult(await this.finish(t.tenantId, play.id, cleared, tried));
+        const fim = await this.finish(t.tenantId, play.id, cleared, tried);
+        if (fim.code && fim.prizeName) void this.contato(t.tenantId, fim.name, fim.phone, `Ganhou no Jogo do Estilingue: ${fim.prizeName} (código ${fim.code}).`);
+        return this.toResult(fim);
       } catch (e) {
         // Código repetido (raro): sorteia outro.
         if (attempt < 4 && e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') continue;
@@ -197,6 +207,7 @@ export class GameService {
     if (!play.finishedAt || !play.code) throw new DomainError('GAME_NO_PRIZE', 'Esta partida não ganhou prêmio.');
     if (!play.giftRequired) return this.toResult(play);
     if (input.phone === play.phone) throw new DomainError('GAME_GIFT_SELF', 'O presente é para outra pessoa: digite o celular dela, não o seu.');
+    let criado: GiftRow | null = null;
     try {
       await this.prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`game:${t.tenantId}`}))`;
@@ -210,7 +221,7 @@ export class GameService {
         const now = new Date();
         const waiting = await tx.gameGift.count({ where: { tenantId: t.tenantId, phone: input.phone, redeemedAt: null, validUntil: { gt: now } } });
         if (waiting) throw new ConflictError('GAME_GIFT_TAKEN', 'Essa pessoa já tem um presente esperando por ela. Escolha outra pessoa.');
-        await tx.gameGift.create({
+        criado = await tx.gameGift.create({
           data: { tenantId: t.tenantId, playId, fromName: play.name, name: input.name, phone: input.phone, prizeName: settings.gift.prize, prizeDesc: settings.gift.desc || null, code: newCode('PR'), validUntil: new Date(now.getTime() + settings.validDays * 86_400_000) },
         });
       });
@@ -219,7 +230,72 @@ export class GameService {
       if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')) throw e;
       if (!(await this.prisma.gameGift.count({ where: { playId } }))) throw new ConflictError('GAME_RETRY', 'Não deu certo. Toque de novo.');
     }
+    if (criado) void this.avisarPresente(t, criado);
     return this.toResult((await this.prisma.gamePlay.findFirst({ where: { id: playId, tenantId: t.tenantId } })) ?? play);
+  }
+
+  // ---------------------------------------------------------------- cadastro, funil e WhatsApp
+
+  private base() {
+    return (process.env.PUBLIC_URL || 'https://mercearia.wideic.com').replace(/\/$/, '');
+  }
+
+  /** Quem joga ou é indicado vira cliente (ou se une à que já existe pelo celular) e entra/atualiza o card no funil. */
+  private async contato(tenantId: string, name: string, phone: string, texto: string): Promise<void> {
+    try {
+      const fim = phone.replace(/\D/g, '').slice(-8);
+      let cliente = await this.prisma.customer.findFirst({ where: { tenantId, phone: { endsWith: fim } }, orderBy: { createdAt: 'asc' }, select: { id: true, name: true } });
+      if (!cliente) {
+        cliente = await this.prisma.customer.create({
+          data: { tenantId, name, phone, allowWhatsapp: true, origin: { source: 'jogo' }, notes: 'Cadastro pelo Jogo do Estilingue.', searchText: normalizeText(`${name} ${phone}`) },
+          select: { id: true, name: true },
+        });
+      }
+      await this.funil.vincularContato(tenantId, { name: cliente.name || name, phone, customerId: cliente.id, source: 'jogo', texto });
+    } catch (e) {
+      this.log.warn(`Jogo: não consegui cadastrar ${phone}: ${(e as Error).message}`);
+    }
+  }
+
+  /** O indicado recebe no WhatsApp o presente, o código e o link da loja online. */
+  private async avisarPresente(t: GameTenant, g: GiftRow): Promise<void> {
+    await this.contato(t.tenantId, g.name, g.phone, `Ganhou um presente no Jogo do Estilingue, indicado(a) por ${g.fromName}: ${g.prizeName} (código ${g.code}).`);
+    const validade = g.validUntil.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+    const texto = [
+      `Oi, ${g.name.split(' ')[0]}! 🎁`,
+      '',
+      `${g.fromName} jogou o Jogo do Estilingue da ${t.storeName} e escolheu você para ganhar um presente: *${g.prizeName}*${g.prizeDesc ? ` (${g.prizeDesc})` : ''}.`,
+      '',
+      `Seu código: *${g.code}*`,
+      `Válido até ${validade}. É só mostrar este código no caixa da loja.`,
+      '',
+      `Aproveite e conheça a nossa loja online: ${this.base()}/loja 💚`,
+    ].join('\n');
+    const r = await this.zap.sendText(g.phone, texto, { tenantId: t.tenantId, author: 'sistema' }).catch((e) => ({ ok: false as const, reason: (e as Error).message, retry: false }));
+    if (!r.ok) this.log.warn(`Jogo: presente ${g.code} não foi pelo WhatsApp: ${r.ok ? '' : r.reason}`);
+  }
+
+  /** A equipe manda o jogo para o WhatsApp de alguém: já fica cadastrada e o link abre com nome e celular preenchidos. */
+  async invite(ctx: RequestContext, input: GameInviteInput) {
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: ctx.tenantId }, select: { slug: true, name: true } });
+    const store = await this.prisma.store.findFirst({ where: { tenantId: ctx.tenantId, active: true }, orderBy: { createdAt: 'asc' }, select: { name: true } });
+    const s = await this.settingsOf(ctx.tenantId);
+    if (!s.active) throw new DomainError('GAME_CLOSED', 'O jogo está fechado. Abra o jogo em "Níveis e prêmios" antes de mandar.');
+    await this.contato(ctx.tenantId, input.name, input.phone, 'Recebeu o convite do Jogo do Estilingue pelo WhatsApp.');
+    const params = new URLSearchParams({ n: input.name, t: input.phone.replace(/^55/, '') });
+    if (tenant?.slug && tenant.slug !== 'mercearia-saudavel') params.set('loja', tenant.slug);
+    const link = `${this.base()}/jogo/?${params.toString()}`;
+    const texto = [
+      `Oi, ${input.name.split(' ')[0]}! 🎯`,
+      '',
+      `A ${store?.name ?? tenant?.name ?? 'loja'} te convidou para o *Jogo do Estilingue*: derrube os gulosos e ganhe prêmios para retirar na loja.`,
+      '',
+      `Jogue aqui: ${link}`,
+    ].join('\n');
+    const r = await this.zap.sendText(input.phone, texto, { tenantId: ctx.tenantId, userId: ctx.userId, author: 'sistema' });
+    if (!r.ok) throw new DomainError('GAME_INVITE_FAILED', `Não consegui mandar pelo WhatsApp: ${r.reason}.`);
+    await this.audit.record(ctx, 'game.invite', 'game', ctx.tenantId, { phone: input.phone });
+    return { ok: true, link };
   }
 
   private throttle(ip: string, now = Date.now()): void {

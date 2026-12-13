@@ -281,6 +281,7 @@ export function GameScreen() {
           {copied ? 'Copiado' : 'Copiar link'}
         </button>
       </div>
+      {can(PERMISSIONS.customerManage) && <InviteForm onSent={() => void client.invalidateQueries({ queryKey: ['game-plays'] })} />}
       {canConfig && (
         <div className="flex gap-2">
           <button className={tab === 'plays' ? 'btn-primary' : 'btn-ghost'} onClick={() => setTab('plays')}>
@@ -361,5 +362,49 @@ export function GameScreen() {
         </>
       )}
     </div>
+  );
+}
+
+/** Manda o jogo para o WhatsApp de alguém: a pessoa já fica cadastrada e o link abre com nome e celular preenchidos. */
+function InviteForm({ onSent }: { onSent: () => void }) {
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [ok, setOk] = useState<string | null>(null);
+  const send = useMutation({
+    mutationFn: () => api<{ ok: true; link: string }>('/game/invite', { method: 'POST', json: { name, phone } }),
+    onSuccess: () => {
+      setOk(`Jogo enviado para ${name.split(' ')[0]}.`);
+      setName('');
+      setPhone('');
+      onSent();
+    },
+  });
+  return (
+    <form
+      className="card space-y-3 p-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setOk(null);
+        send.mutate();
+      }}
+    >
+      <div>
+        <h2 className="font-semibold">Mandar o jogo pelo WhatsApp</h2>
+        <p className="text-sm text-ink-soft">A pessoa recebe o link no WhatsApp da loja, já com nome e celular preenchidos. Ela fica cadastrada como cliente e entra no funil (ou se junta ao card que já existir).</p>
+      </div>
+      <div className="flex flex-wrap items-end gap-3">
+        <Field label="Nome">
+          <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required minLength={2} placeholder="Nome da pessoa" />
+        </Field>
+        <Field label="WhatsApp com DDD">
+          <input className="input" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="numeric" maxLength={20} required placeholder="(84) 90000-0000" />
+        </Field>
+        <button className="btn-primary" disabled={send.isPending}>
+          {send.isPending ? 'Mandando…' : 'Mandar o jogo'}
+        </button>
+      </div>
+      {ok && <p className="text-sm text-emerald-700">{ok}</p>}
+      {send.error && <ErrorBox error={send.error} />}
+    </form>
   );
 }

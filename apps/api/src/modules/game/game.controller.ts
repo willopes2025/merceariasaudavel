@@ -3,6 +3,8 @@ import type { Request } from 'express';
 import {
   PERMISSIONS,
   gameGiftSchema,
+  gameInviteSchema,
+  type GameInviteInput,
   gameRedeemSchema,
   gameResultSchema,
   gameSettingsSchema,
@@ -53,6 +55,12 @@ export class GameController {
   @RequiresPermission(PERMISSIONS.customerManage)
   redeemGift(@Ctx() ctx: RequestContext, @Param('id', uuid) id: string, @Body(new ZodValidationPipe(gameRedeemSchema)) body: GameRedeemInput) {
     return this.game.redeemGift(ctx, id, body.redeemed);
+  }
+
+  @Post('invite')
+  @RequiresPermission(PERMISSIONS.customerManage)
+  invite(@Ctx() ctx: RequestContext, @Body(new ZodValidationPipe(gameInviteSchema)) body: GameInviteInput) {
+    return this.game.invite(ctx, body);
   }
 
   @Post('plays/:id/release')
