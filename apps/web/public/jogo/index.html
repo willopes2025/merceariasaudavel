@@ -349,17 +349,17 @@ const NEAR_W=262, NEAR_WL=640;   // quantas unidades do cenário cabem na largur
 
 /* 4 níveis fixos. Blocos [x, y, largura, altura, tipo]: w madeira, g vidro, s pedra fixa. Gulosos [x, y] (chão em 560). */
 const LEVELS = [
-  { hp:5, wood:14, glass:5, focus:760,
-    b:[[760,530,60,60,"w"],[690,520,16,80,"g"]],
+  { hp:3, wood:14, glass:5, focus:760,
+    b:[[760,530,60,60,"w"]],
     v:[[640,538],[760,478],[900,538]] },
-  { hp:9, wood:32, glass:12, focus:900,
+  { hp:7, wood:26, glass:10, focus:900,
     b:[[795,515,20,90,"w"],[885,515,20,90,"w"],[840,462,134,16,"w"],[955,515,16,90,"g"]],
     v:[[840,538],[840,432],[1010,538]] },
-  { hp:10, wood:34, glass:13, focus:890,
+  { hp:7, wood:22, glass:8, focus:890,
     b:[[770,510,16,100,"g"],[815,520,20,80,"w"],[900,520,20,80,"w"],[985,520,20,80,"w"],[857,472,104,16,"w"],[943,472,104,16,"w"],
        [865,429,18,70,"w"],[935,429,18,70,"w"],[900,386,110,16,"w"]],
     v:[[857,538],[943,538],[900,356]] },
-  { hp:14, wood:30, glass:12, focus:880,   // três abrigos de pedra: um tiro certo para cada guloso
+  { hp:10, wood:30, glass:12, focus:880,   // três abrigos de pedra: um tiro certo para cada guloso
     b:[[650,470,120,16,"s"],[702,517,16,78,"s"],[600,548,16,24,"s"],[828,505,20,110,"s"],[922,505,20,110,"s"],[1000,490,40,140,"s"]],
     v:[[665,538],[875,538],[1000,398]] }
 ];
@@ -635,7 +635,8 @@ cv.addEventListener("pointerdown", e=>{
 });
 cv.addEventListener("pointermove", e=>{
   if(!G || G.state!=="drag") return;
-  const p=ptr(e); const ds=Math.max(scale,1.5), sx=(p.x-G.down.x)/ds, sy=(p.y-G.down.y)/ds;   // puxada sempre com curso longo do dedo: mira mais fina let dx = rot ? sy : sx, dy = rot ? -sx : sy;
+  // a puxada tem sempre um curso longo do dedo, para a mira ser mais fina
+  const p=ptr(e); const ds=Math.max(scale,1.5), sx=(p.x-G.down.x)/ds, sy=(p.y-G.down.y)/ds; let dx = rot ? sy : sx, dy = rot ? -sx : sy;
   const L=Math.hypot(dx,dy); if(L>MAXPULL){ dx*=MAXPULL/L; dy*=MAXPULL/L; }
   if(AY+dy>GY-HR) dy=GY-HR-AY;
   G.pull={x:dx,y:dy};
