@@ -1,5 +1,5 @@
 {
-  "atualizadoEm": "2026-12-13T17:00:00-03:00",
+  "atualizadoEm": "2026-12-13T17:30:00-03:00",
   "sistema": "mercearia.wideic.com",
   "entregas": [
     {
@@ -33,6 +33,10 @@
         {
           "area": "Campanhas",
           "texto": "Na tela do jogo, \"Mandar o jogo pelo WhatsApp\": digite nome e celular e a pessoa recebe o link do jogo já com os dados preenchidos (e já fica cadastrada)."
+        },
+        {
+          "area": "Sistema",
+          "texto": "Tutorial completo do sistema em tutorial-mercearia.wideic.com: como configurar, usar no dia a dia e analisar os dados, com busca e o caminho de cada tela no menu."
         }
       ]
     },

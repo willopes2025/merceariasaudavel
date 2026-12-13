@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tutorial do sistema · Mercearia Saudável</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,700;0,900;1,700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--terra:#B74631;--laranja:#E99923;--creme:#E9E6DF;--verde:#214725;--bege:#E9C69A;--tinta:#2b2420;--suave:#6b605a;--linha:#e3ddd3;--fundo:#f7f4ee}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;font-family:"DM Sans",system-ui,sans-serif;color:var(--tinta);background:var(--fundo);line-height:1.6;font-size:16px}
+a{color:var(--terra)}
+.topo{background:var(--terra);color:#fff;padding:34px 24px 28px;background-image:radial-gradient(rgba(255,255,255,.08) 1px,transparent 1px);background-size:14px 14px}
+.topo .in{max-width:1180px;margin:0 auto}
+.topo small{letter-spacing:.14em;text-transform:uppercase;font-weight:700;opacity:.85;font-size:12px}
+.topo h1{font-family:Fraunces,serif;font-weight:900;font-size:clamp(28px,4vw,44px);margin:6px 0 8px;line-height:1.1}
+.topo p{margin:0;max-width:760px;opacity:.95}
+.busca{margin-top:18px;max-width:520px;position:relative}
+.busca input{width:100%;padding:12px 16px;border-radius:999px;border:0;font:inherit;font-size:15px;outline:none;box-shadow:0 2px 0 rgba(0,0,0,.08)}
+.layout{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:260px 1fr;gap:32px;padding:28px 24px 80px}
+nav.menu{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;font-size:14px}
+nav.menu b{display:block;font-family:Fraunces,serif;color:var(--terra);font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin:18px 0 6px}
+nav.menu a{display:block;color:var(--tinta);text-decoration:none;padding:5px 10px;border-radius:8px}
+nav.menu a:hover,nav.menu a.ativo{background:#fff;color:var(--terra)}
+main section{background:#fff;border:1px solid var(--linha);border-radius:18px;padding:26px 28px;margin-bottom:22px}
+main h2{font-family:Fraunces,serif;font-size:26px;margin:0 0 4px;color:var(--verde);line-height:1.2}
+main h3{font-size:18px;margin:26px 0 8px;color:var(--terra)}
+.resumo{color:var(--suave);margin:0 0 14px}
+.onde{display:inline-block;background:var(--creme);color:var(--verde);font-weight:700;font-size:13px;padding:3px 10px;border-radius:999px;margin:2px 0 10px}
+ol.passos{counter-reset:p;list-style:none;padding:0;margin:8px 0}
+ol.passos>li{counter-increment:p;position:relative;padding:2px 0 12px 44px}
+ol.passos>li::before{content:counter(p);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--laranja);color:#fff;font-weight:700;display:grid;place-items:center;font-size:14px}
+ul{padding-left:20px}
+li{margin:3px 0}
+.dica,.atencao{border-radius:12px;padding:12px 16px;margin:14px 0;font-size:15px}
+.dica{background:#eef4ec;border-left:4px solid var(--verde)}
+.atencao{background:#fdf1e3;border-left:4px solid var(--laranja)}
+.dica b,.atencao b{display:block;margin-bottom:2px}
+table{width:100%;border-collapse:collapse;margin:10px 0;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--linha);vertical-align:top}
+th{background:var(--creme);font-weight:700}
+.chip{display:inline-block;background:var(--verde);color:#fff;border-radius:6px;padding:0 7px;font-size:13px;font-weight:700}
+.indice{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:12px}
+.indice a{display:block;padding:14px 16px;border-radius:14px;background:var(--fundo);border:1px solid var(--linha);text-decoration:none;color:var(--tinta)}
+.indice a strong{display:block;color:var(--terra);font-family:Fraunces,serif;font-size:17px}
+.indice a span{font-size:14px;color:var(--suave)}
+.oculto{display:none!important}
+.nada{display:none;background:#fff;border-radius:18px;padding:24px;border:1px dashed var(--linha)}
+footer{text-align:center;color:var(--suave);font-size:14px;padding:0 24px 40px}
+@media (max-width:900px){.layout{grid-template-columns:1fr}nav.menu{position:static;max-height:none;background:#fff;border:1px solid var(--linha);border-radius:16px;padding:6px 12px 12px}main section{padding:20px}}
+@media print{nav.menu,.busca{display:none}.layout{display:block}main section{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header class="topo"><div class="in">
+  <small>Mercearia Saudável · sistema de gestão</small>
+  <h1>Tutorial do sistema</h1>
+  <p>Todos os passos para configurar, usar no dia a dia e analisar os dados do sistema em <b>mercearia.wideic.com</b>. Cada parte diz onde fica no menu.</p>
+  <div class="busca"><input id="q" type="search" placeholder="Buscar no tutorial (ex.: caixa, cashback, IA, DRE)…" aria-label="Buscar no tutorial"></div>
+</div></header>
+
+<div class="layout">
+<nav class="menu" id="menu">
+  <b>Começo</b>
+  <a href="#comeco">Como entrar e se achar</a>
+  <b>1. Configurar</b>
+  <a href="#implantacao">Implantação (checklist)</a>
+  <a href="#loja">Loja e nota fiscal</a>
+  <a href="#usuarios">Usuários e permissões</a>
+  <a href="#recuperacao">Recuperação de senha</a>
+  <a href="#importar">Importar produtos e clientes</a>
+  <a href="#modulos">Módulos, categorias e TVs</a>
+  <a href="#financeiro-inicial">Taxas, contas e saldos</a>
+  <a href="#entrega">Entrega e pagamento online</a>
+  <a href="#integracoes">Integrações e WhatsApp</a>
+  <a href="#agente">Agente de IA do WhatsApp</a>
+  <a href="#clube">Clube e cashback</a>
+  <a href="#equipe-config">Equipe e ponto</a>
+  <b>2. Usar no dia a dia</b>
+  <a href="#rotina">Rotina do dia</a>
+  <a href="#pdv">Caixa (PDV) e vendas</a>
+  <a href="#pedidos">App, totem, preparo e iFood</a>
+  <a href="#estoque">Produtos e estoque</a>
+  <a href="#insumos">Shakes, sorvetes e insumos</a>
+  <a href="#compras">Compras e fornecedores</a>
+  <a href="#funil">Funil: conversas, IA e CRM</a>
+  <a href="#clientes">Clientes, recompra e campanhas</a>
+  <a href="#jogo">Jogo do Estilingue</a>
+  <a href="#parceiros">Parceiros e kits</a>
+  <a href="#disparos">Disparos e anúncios</a>
+  <a href="#loja-online">Loja online</a>
+  <a href="#financeiro">Financeiro do dia a dia</a>
+  <a href="#equipe">Ponto, folha e comissões</a>
+  <a href="#assistente">Assistente (IA da equipe)</a>
+  <b>3. Analisar os dados</b>
+  <a href="#analise">Onde olhar cada número</a>
+  <a href="#painel">Painel, resumo e metas</a>
+  <a href="#dre">DRE, orçamento e fluxo</a>
+  <a href="#analise-estoque">Estoque, perdas e compras</a>
+  <a href="#analise-clientes">Clientes, funil e marketing</a>
+  <a href="#rotina-gestao">Rotina de análise</a>
+  <b>Ajuda</b>
+  <a href="#suporte">Suporte e dúvidas</a>
+</nav>
+
+<main id="conteudo">
+
+<section id="comeco">
+  <h2>Como entrar e se achar</h2>
+  <p class="resumo">O sistema abre no navegador do computador ou do celular. Não precisa instalar nada.</p>
+  <ol class="passos">
+    <li>Abra <b>mercearia.wideic.com</b> e entre com o seu e-mail (ou CPF, para funcionários) e a senha.</li>
+    <li>Esqueceu a senha? Clique em <b>Esqueci a senha</b> na tela de login. O código de 6 números vai para o telefone ou e-mail de recuperação da loja, e quem cuida da loja repassa para você.</li>
+    <li>O menu da esquerda é dividido em <b>Gestão, Vender, Operar, Crescer, Financeiro e fiscal, Equipe e Configurações</b>. Cada pessoa só vê o que o papel dela permite.</li>
+    <li>O <b>sino</b> no alto junta o que pede atenção: conta vencida, lote vencendo, produto no mínimo, conversa esperando, nota rejeitada.</li>
+    <li>Em <b>Configurações › Ajuda</b> fica um resumo deste tutorial dentro do próprio sistema, com atalhos para cada tela.</li>
+  </ol>
+  <div class="indice">
+    <a href="#implantacao"><strong>1. Configurar</strong><span>O que deixar pronto antes de usar de verdade.</span></a>
+    <a href="#rotina"><strong>2. Usar</strong><span>Caixa, estoque, WhatsApp, clientes, financeiro e equipe.</span></a>
+    <a href="#analise"><strong>3. Analisar</strong><span>Onde olhar vendas, lucro, estoque, clientes e marketing.</span></a>
+  </div>
+</section>
+
+<!-- ============================ CONFIGURAR ============================ -->
+
+<section id="implantacao">
+  <h2>Implantação: o checklist do início</h2>
+  <span class="onde">Configurações › Implantação</span>
+  <p class="resumo">Lista de tudo que falta a loja enviar ou configurar para o sistema operar com os dados reais.</p>
+  <ol class="passos">
+    <li>Abra a tela e leia cada item: dados da loja, nota fiscal, produtos, clientes, taxas da maquininha, contas bancárias, equipe, entrega, WhatsApp.</li>
+    <li>Conforme for concluindo, marque o item. O que estiver pendente com a Wide aparece também na página de atualizações da implantação.</li>
+    <li>Siga a ordem deste capítulo: as próximas seções explicam cada item.</li>
+  </ol>
+  <div class="dica"><b>Dica</b>Comece pela loja, usuários e produtos. Sem produtos e sem caixa aberto não dá para vender.</div>
+</section>
+
+<section id="loja">
+  <h2>Loja e nota fiscal</h2>
+  <span class="onde">Configurações › Loja · Configurações › Nota fiscal</span>
+  <ol class="passos">
+    <li>Em <b>Loja</b>, confira nome, CNPJ, endereço e telefone. Esses dados aparecem no cupom, no app e nas mensagens.</li>
+    <li>Em <b>Nota fiscal</b>, preencha os dados da NFC-e (emissão pela Focus NFe). Cada loja (CNPJ) tem a sua configuração.</li>
+    <li>Enquanto a configuração fiscal não estiver pronta, o sistema não emite nota: as vendas funcionam normalmente.</li>
+    <li>As notas emitidas ficam em <b>Financeiro e fiscal › Notas fiscais</b>. Nota rejeitada aparece no sino.</li>
+  </ol>
+</section>
+
+<section id="usuarios">
+  <h2>Usuários e permissões</h2>
+  <span class="onde">Configurações › Usuários</span>
+  <ol class="passos">
+    <li>Clique em novo usuário, informe nome, e-mail (ou CPF) e escolha o <b>papel</b>: o papel define o que a pessoa vê e faz.</li>
+    <li>Escolha em quais lojas a pessoa trabalha.</li>
+    <li>A pessoa entra com uma senha provisória e cria a própria senha no primeiro acesso.</li>
+    <li>Para alguém que saiu, desative o usuário: o histórico continua guardado.</li>
+  </ol>
+  <div class="atencao"><b>Importante</b>Cada pessoa deve ter o próprio login. Assim a auditoria mostra quem fez cada coisa (Configurações › Auditoria).</div>
+</section>
+
+<section id="recuperacao">
+  <h2>Recuperação de senha</h2>
+  <span class="onde">Configurações › Recuperação de senha</span>
+  <ol class="passos">
+    <li>Cadastre o <b>telefone (WhatsApp)</b> e o <b>e-mail</b> da loja que vão receber os códigos.</li>
+    <li>Use o botão de teste para conferir se o código chega.</li>
+    <li>Quando alguém clicar em “Esqueci a senha”, o código vem para esse telefone/e-mail e quem cuida da loja repassa.</li>
+  </ol>
+</section>
+
+<section id="importar">
+  <h2>Importar produtos e clientes</h2>
+  <span class="onde">Configurações › Importar planilha</span>
+  <ol class="passos">
+    <li>No sistema antigo, exporte produtos (ou clientes) em planilha e salve como <b>CSV</b>.</li>
+    <li>Suba o arquivo. O sistema mostra uma prévia com o que vai entrar e aponta linhas com problema.</li>
+    <li>Confira preços, custos e categorias na prévia e só então grave.</li>
+    <li>Depois, abra <b>Operar › Produtos</b> e revise os itens sem custo ou sem categoria: o custo é o que faz a margem e o DRE ficarem certos.</li>
+  </ol>
+  <div class="dica"><b>Dica</b>Também dá para pedir ao Assistente: “mostre os produtos sem custo” ou “quais produtos estão sem categoria”.</div>
+</section>
+
+<section id="modulos">
+  <h2>Módulos, categorias e telas de TV</h2>
+  <span class="onde">Configurações › Módulos da loja · Categorias · Telas de TV</span>
+  <ul>
+    <li><b>Módulos da loja:</b> desligue o que a loja não usa (clube, tela de preparo, totem). O menu fica mais simples e o caixa para de pedir o que não existe. Dá para religar quando quiser.</li>
+    <li><b>Categorias:</b> organizam o catálogo, o caixa, os relatórios e as metas por categoria. Crie antes de cadastrar produtos novos.</li>
+    <li><b>Telas de TV:</b> cada TV tem um link fixo. Deixe a TV box (ou o mini PC) abrindo esse link ao ligar: o painel aparece sozinho e se atualiza a cada minuto.</li>
+  </ul>
+</section>
+
+<section id="financeiro-inicial">
+  <h2>Taxas da maquininha, contas e saldos</h2>
+  <span class="onde">Financeiro e fiscal › Contas a receber · Contas e bancos · Plano de contas</span>
+  <ol class="passos">
+    <li>Em <b>Contas a receber</b>, informe a <b>taxa e o prazo</b> de cada forma de pagamento da maquininha (débito, crédito à vista, parcelado, Pix). Cada venda vira um recebível já sem a taxa, no dia em que o dinheiro cai.</li>
+    <li>Em <b>Contas e bancos</b>, cadastre o caixa da loja, as contas bancárias e as carteiras, com o <b>saldo inicial e a data</b>.</li>
+    <li>Em <b>Plano de contas</b>, confira as contas de despesa. O grupo de cada conta define em que linha do DRE ela aparece. Receita, descontos, custo das mercadorias (CMV) e taxas o sistema calcula sozinho.</li>
+    <li>Em <b>Contas a pagar</b>, cadastre as despesas fixas (aluguel, internet, contador, folha) com o dia de vencimento.</li>
+  </ol>
+</section>
+
+<section id="entrega">
+  <h2>Entrega e pagamento online</h2>
+  <span class="onde">Configurações › Entrega · Vender › Pagamento no app e no totem</span>
+  <ol class="passos">
+    <li>Em <b>Entrega</b>, cadastre os bairros atendidos, a taxa de cada um e os entregadores. O motoboy abre as entregas pelo link dele.</li>
+    <li>Em <b>Pagamento no app e no totem</b>, conecte a conta do meio de pagamento. A cliente paga com Pix ou cartão pelo celular (ou Pix no totem) e o pedido cai pago na tela de preparo.</li>
+    <li>A venda paga online é registrada sozinha no caixa aberto.</li>
+  </ol>
+</section>
+
+<section id="integracoes">
+  <h2>Integrações e WhatsApp</h2>
+  <span class="onde">Configurações › Integrações · Crescer › Funil › Configurar</span>
+  <p class="resumo">Chaves de API e conexões com serviços de fora. As chaves ficam criptografadas e nunca aparecem inteiras de novo: para trocar, cole a nova por cima.</p>
+  <ol class="passos">
+    <li><b>Inteligência artificial:</b> cole a chave do Claude (Anthropic), que faz a IA do WhatsApp e o Assistente funcionarem. A chave da OpenAI é opcional e serve para <b>transcrever áudios</b> do WhatsApp e do Assistente.</li>
+    <li><b>WhatsApp da loja:</b> em Funil › Configurar, conecte o número pelo QR Code (como no WhatsApp Web). Quando aparecer “conectado”, as conversas passam a entrar no sistema.</li>
+    <li><b>iFood:</b> em Vender › iFood e marketplaces, conecte a loja do iFood. O produto é reconhecido pelo código PDV do cardápio do iFood.</li>
+    <li><b>Nota fiscal:</b> a chave da Focus NFe fica na configuração fiscal.</li>
+  </ol>
+  <div class="atencao"><b>Segurança</b>Quem cola chaves e senhas é a própria loja, na tela. Ninguém da Wide precisa receber senha por mensagem.</div>
+</section>
+
+<section id="agente">
+  <h2>Agente de IA do WhatsApp (a “Sol”)</h2>
+  <span class="onde">Crescer › Funil › Configurar › Agente de IA</span>
+  <p class="resumo">A IA atende as clientes no WhatsApp da loja: passa preços, consulta estoque, tira dúvidas e tenta vender. Quando não sabe, pergunta para a equipe.</p>
+  <ol class="passos">
+    <li><b>Ligar e dar nome:</b> ligue o agente e defina o nome com que ele se apresenta.</li>
+    <li><b>Instruções e conhecimento:</b> escreva as regras de venda da loja (ex.: <i>vendemos em até 3x, não damos desconto, a entrega depende do bairro</i>), o endereço e o horário.</li>
+    <li><b>Modo reserva:</b> com o modo reserva ligado, a IA só responde se ninguém da equipe responder em X minutos (hoje, 5 minutos).</li>
+    <li><b>Horário:</b> defina os dias e horários da loja. Fora do horário a IA avisa quando a equipe volta.</li>
+    <li><b>Consultor (quem responde as dúvidas da IA):</b> cadastre nome e WhatsApp da pessoa da loja (hoje, a Nirlene). Quando a IA não sabe algo, manda a pergunta numerada (#7, #8…) para essa pessoa.</li>
+    <li><b>Especialistas e lições:</b> crie especialistas por assunto (produtos, pedidos, entregas) e anote lições do que a IA deve ou não fazer.</li>
+    <li><b>Testar:</b> use o botão de teste para simular uma conversa antes de ligar de verdade.</li>
+  </ol>
+  <h3>Como a IA se comporta</h3>
+  <ul>
+    <li>Quando <b>alguém da equipe escreve</b> numa conversa (pelo sistema ou pelo celular da loja), a IA para de falar nela. Ela só volta se alguém clicar em <b>“Devolver para Sol”</b>.</li>
+    <li>Se a cliente só agradece ou encerra (“ok, obrigada”, 👍), a IA não responde.</li>
+    <li><b>Áudios</b> são transcritos e <b>fotos</b> viram uma descrição na conversa: a IA responde pelo conteúdo.</li>
+    <li>Cliente que chega pelo <b>anúncio</b> (“Posso ter mais informações sobre isto?”): a conversa mostra de qual anúncio ela veio e a IA responde direto sobre aquele produto.</li>
+    <li>Propaganda e mensagens automáticas de outras empresas são ignoradas.</li>
+  </ul>
+  <h3>Como responder as perguntas da IA (para a pessoa consultora)</h3>
+  <ol class="passos">
+    <li>A pergunta chega no seu WhatsApp como “❓ Pergunta #N da IA, sobre o cliente…”.</li>
+    <li>Toque e segure a mensagem, escolha <b>Responder</b> e escreva a resposta (ou comece a mensagem com <b>#N</b>).</li>
+    <li>A IA volta para a cliente com a sua resposta. Outras mensagens suas para o número da loja ficam como conversa normal.</li>
+    <li>Para achar a conversa de uma pergunta, digite <b>#N</b> na busca de conversas.</li>
+  </ol>
+</section>
+
+<section id="clube">
+  <h2>Clube e cashback</h2>
+  <span class="onde">Configurações › Clube e cashback</span>
+  <ol class="passos">
+    <li>Defina o percentual de cashback, a validade e as regras de uso.</li>
+    <li>Ser membro é grátis: cadastro com celular no caixa ou pelo app. Membro paga o <b>preço de membro</b> e junta cashback.</li>
+    <li>O preço de membro de cada produto fica no cadastro do produto.</li>
+  </ol>
+</section>
+
+<section id="equipe-config">
+  <h2>Equipe e ponto</h2>
+  <span class="onde">Equipe › Funcionários</span>
+  <ol class="passos">
+    <li>Cadastre cada funcionário: dados, cargo, salário, escala de trabalho e comissão sobre vendas.</li>
+    <li>Ligue o funcionário ao usuário do sistema dele.</li>
+    <li>Configure as regras do ponto e o local da loja (para bater o ponto pelo celular).</li>
+    <li>O salário cadastrado vira conta a pagar no fechamento do mês (Equipe › Ponto).</li>
+  </ol>
+</section>
+
+<!-- ============================ USAR ============================ -->
+
+<section id="rotina">
+  <h2>Rotina do dia</h2>
+  <p class="resumo">O caminho de quem abre, vende e fecha a loja.</p>
+  <ol class="passos">
+    <li><b>Bater o ponto</b> (Equipe › Bater ponto): pelo próprio login, ou no aparelho da loja com o PIN.</li>
+    <li><b>Abrir o caixa</b> (Vender › Abrir e fechar caixa): informe o dinheiro da gaveta. Sem caixa aberto o sistema não deixa vender.</li>
+    <li><b>Vender</b> no Caixa (PDV) e acompanhar os <b>pedidos</b> do app, totem e iFood na tela de preparo.</li>
+    <li><b>Atender o WhatsApp</b> em Crescer › Funil › Conversas.</li>
+    <li><b>Fechar o caixa</b>: conte o dinheiro e informe o valor. O sistema mostra a diferença e guarda o fechamento.</li>
+    <li><b>Contar os insumos</b> abertos no fim do dia (shakes e sorvetes) e olhar o <b>sino</b>.</li>
+  </ol>
+</section>
+
+<section id="pdv">
+  <h2>Caixa (PDV) e vendas</h2>
+  <span class="onde">Vender › Caixa (PDV) · Vender › Vendas</span>
+  <ol class="passos">
+    <li>Busque o produto pelo nome ou passe o código de barras.</li>
+    <li>Identifique a cliente pelo <b>celular</b>: ela paga o preço de membro e junta cashback. Cliente nova pode virar membro na hora, só com nome e celular.</li>
+    <li>Aplique cupom, código de parceiro ou cashback, se houver.</li>
+    <li>Escolha a forma de pagamento (pode dividir em mais de uma) e finalize. A nota sai quando a configuração fiscal está pronta.</li>
+    <li>Em <b>Vendas</b>, clique numa venda para ver os itens, a nota e, se precisar, cancelar.</li>
+  </ol>
+  <div class="dica"><b>Dica</b>Prêmio do Jogo do Estilingue e presente: busque o código (MS-… ou PR-…) em Crescer › Jogo do estilingue e marque como entregue.</div>
+</section>
+
+<section id="pedidos">
+  <h2>App, totem, tela de preparo e iFood</h2>
+  <span class="onde">Operar › Tela de preparo · Vender › App e cardápio · Vender › iFood e marketplaces · Operar › Entregas</span>
+  <ol class="passos">
+    <li>Pedidos do app, do totem, da loja online e do iFood chegam na <b>tela de preparo</b>.</li>
+    <li>Toque no pedido para andar: na fila, preparando, pronto, entregue. O andamento é avisado à cliente (e ao iFood).</li>
+    <li>Pedido para entrega vai para <b>Entregas</b>, onde o entregador recebe o link.</li>
+    <li>Em <b>App e cardápio</b>, escolha o que aparece no app e no cardápio.</li>
+  </ol>
+</section>
+
+<section id="estoque">
+  <h2>Produtos e estoque</h2>
+  <span class="onde">Operar › Produtos · Estoque · Validades</span>
+  <p class="resumo">O saldo só muda por movimentação: entrada, venda, perda ou contagem.</p>
+  <ol class="passos">
+    <li><b>Cadastrar produto:</b> nome, categoria, preço normal e preço de membro, custo e estoque mínimo. Marque se controla lote e validade.</li>
+    <li><b>Dar entrada:</b> pela nota do fornecedor (XML) ou manualmente, com lote e validade quando o produto controla lote.</li>
+    <li><b>Ajustar:</b> perda, quebra ou contagem lançam uma movimentação com motivo, que fica no histórico.</li>
+    <li><b>Validades:</b> lista o que vence nos próximos dias. O sistema sempre baixa primeiro o lote que vence primeiro. Ponha em promoção ou lance a perda.</li>
+  </ol>
+</section>
+
+<section id="insumos">
+  <h2>Shakes, sorvetes e insumos</h2>
+  <span class="onde">Operar › Contagem de insumos · Perdas e fichas técnicas</span>
+  <ol class="passos">
+    <li>Cada produto preparado tem uma <b>ficha técnica</b> (quanto usa de cada insumo). Cada venda baixa os insumos.</li>
+    <li>No fim do dia, conte o que sobrou de cada insumo aberto em <b>Contagem de insumos</b>.</li>
+    <li>A diferença entre o esperado e o contado é a <b>perda real</b>, que aparece em Perdas e fichas técnicas com a margem de cada shake e sorvete.</li>
+  </ol>
+</section>
+
+<section id="compras">
+  <h2>Compras e fornecedores</h2>
+  <span class="onde">Operar › Inteligência de estoque · Pedidos de compra · Fornecedores</span>
+  <ol class="passos">
+    <li>A <b>Inteligência de estoque</b> sugere o que comprar pelo giro de cada produto e o estoque mínimo.</li>
+    <li>Daí sai o <b>pedido de compra</b> para o fornecedor.</li>
+    <li>Quando a mercadoria chega, dê entrada pela nota (XML): o estoque e o custo se atualizam e a conta a pagar pode ser criada.</li>
+  </ol>
+</section>
+
+<section id="funil">
+  <h2>Funil: conversas do WhatsApp, IA e CRM</h2>
+  <span class="onde">Crescer › Funil (WhatsApp, IA e CRM)</span>
+  <p class="resumo">Tudo do relacionamento num lugar: as conversas do WhatsApp, os cards de cada cliente nas etapas do funil e as tarefas.</p>
+  <h3>Abas</h3>
+  <table>
+    <tr><th>Aba</th><th>Para que serve</th></tr>
+    <tr><td><b>Conversas</b></td><td>Todas as conversas do WhatsApp da loja. Filtros: abertas, precisam da equipe, IA atendendo, minhas, resolvidas. Busca por nome, celular ou #pergunta.</td></tr>
+    <tr><td><b>Funil</b> (quadro)</td><td>Cards de cada cliente nas etapas (novo contato, em atendimento, carrinho, ganho…). Arraste o card para mudar de etapa.</td></tr>
+    <tr><td><b>Tarefas</b></td><td>O que alguém precisa fazer (ligar, mandar orçamento, cobrar). Tarefas atrasadas aparecem no topo.</td></tr>
+    <tr><td><b>Gatilhos</b></td><td>Ações automáticas quando um card entra numa etapa (ex.: mandar mensagem, criar tarefa).</td></tr>
+    <tr><td><b>Disparos / Envios em lote</b></td><td>Mensagens para um grupo de clientes.</td></tr>
+    <tr><td><b>Configurar</b></td><td>Conexão do WhatsApp e o agente de IA.</td></tr>
+  </table>
+  <h3>Atender uma conversa</h3>
+  <ol class="passos">
+    <li>Abra a conversa. No topo aparecem o nome, o celular, se a IA está atendendo e as perguntas que a IA fez sobre ela.</li>
+    <li>Clique em <b>Assumir</b> para ficar responsável, ou só escreva: a IA para de falar nessa conversa.</li>
+    <li>Use <b>Vincular cliente</b> para ligar a conversa ao cadastro. O botão do carrinho manda produtos com o link da loja online já montado.</li>
+    <li>Áudio, foto e vídeo têm botão para ouvir/ver. Áudios chegam transcritos.</li>
+    <li>Terminou? Clique em <b>Resolver</b>. Quer que a IA volte a atender? <b>Devolver para Sol</b>.</li>
+  </ol>
+  <div class="dica"><b>Dica</b>No painel da direita fica o card da cliente: histórico, notas, tarefas, compras e dados do negócio.</div>
+</section>
+
+<section id="clientes">
+  <h2>Clientes, recompra e campanhas</h2>
+  <span class="onde">Crescer › Clientes e membros · Recompra e relacionamento · Campanhas e cupons</span>
+  <ol class="passos">
+    <li><b>Clientes e membros:</b> cadastro, compras, cashback, acesso ao app e linha do tempo de cada cliente.</li>
+    <li><b>Recompra:</b> mostra quem está na hora de comprar de novo (pelo ritmo da cliente ou pela duração do produto) e quem sumiu. Chame pelo WhatsApp direto dali.</li>
+    <li><b>Campanhas e cupons:</b> oferta por produto ou categoria, cupom com limite de uso e cashback turbinado, com início e fim.</li>
+  </ol>
+</section>
+
+<section id="jogo">
+  <h2>Jogo do Estilingue</h2>
+  <span class="onde">Crescer › Jogo do estilingue · página do jogo: mercearia.wideic.com/jogo</span>
+  <p class="resumo">A cliente dá nome e celular, escolhe o nível pelo prêmio que quer e ganha se derrubar todos os gulosos.</p>
+  <ol class="passos">
+    <li><b>Níveis e prêmios:</b> configure os prêmios de cada nível, o estoque de cada prêmio, o prêmio de consolação, o presente para outra pessoa, a validade e o limite de partidas.</li>
+    <li><b>Como a cliente joga:</b> pelo QR Code na loja (que abre o link do jogo) ou pelo link que a loja manda.</li>
+    <li><b>Mandar o jogo pelo WhatsApp:</b> na tela do jogo, digite nome e celular em “Mandar o jogo pelo WhatsApp”. A pessoa recebe o link já com os dados preenchidos.</li>
+    <li><b>Cadastro automático:</b> quem joga vira cliente (ou se junta à cliente que já existe pelo celular) e entra no funil, ou ganha uma anotação no card que já existe. O prêmio ganho fica anotado no card.</li>
+    <li><b>Presente:</b> a ganhadora indica alguém. A pessoa indicada vira cliente, entra no funil e recebe no WhatsApp o presente, o código, a validade e o link da loja online.</li>
+    <li><b>Entregar o prêmio:</b> a cliente mostra o código no caixa. Busque o código na aba Participantes e marque como entregue.</li>
+  </ol>
+</section>
+
+<section id="parceiros">
+  <h2>Parceiros e kits</h2>
+  <span class="onde">Crescer › Parceiros (nutris e personais) · Kits</span>
+  <ol class="passos">
+    <li>Cadastre nutricionistas, médicos, personais, academias e influenciadores. Cada um ganha um <b>código</b>.</li>
+    <li>A cliente que usa o código ganha desconto e fica ligada ao parceiro: ele ganha comissão de tudo que ela comprar.</li>
+    <li>Feche o mês de cada parceiro para ver e pagar a comissão.</li>
+    <li>Em <b>Kits</b>, monte cestas por objetivo (emagrecer, ganhar massa…) ou receitadas por um parceiro. Elas aparecem no app.</li>
+  </ol>
+</section>
+
+<section id="disparos">
+  <h2>Disparos e anúncios</h2>
+  <span class="onde">Crescer › Disparos e anúncios</span>
+  <ol class="passos">
+    <li>Escolha um grupo de clientes (por filtro) e escreva a mensagem. O nome de cada cliente entra sozinho.</li>
+    <li>O envio sai pelo WhatsApp da loja, aos poucos, para não bloquear o número.</li>
+    <li>Depois, a tela mostra quanto voltou em venda.</li>
+    <li>Na aba de anúncios, veja de qual anúncio vieram os cadastros e pedidos do app.</li>
+  </ol>
+  <div class="atencao"><b>Cuidado com o número</b>Mande só para quem é cliente e aceita receber WhatsApp. Muitos bloqueios fazem o WhatsApp restringir o número da loja.</div>
+</section>
+
+<section id="loja-online">
+  <h2>Loja online</h2>
+  <span class="onde">Vender › Loja online · endereço: mercearia.wideic.com/loja</span>
+  <ol class="passos">
+    <li>A vitrine mostra todos os produtos do app, cada um com página própria (boa para o Google e para os anúncios).</li>
+    <li>A cliente monta o carrinho e paga online ou combina a entrega. O pedido cai na tela de preparo.</li>
+    <li>O relatório mostra de onde vêm as visitas e as vendas (anúncio, Instagram, WhatsApp, Google).</li>
+  </ol>
+</section>
+
+<section id="financeiro">
+  <h2>Financeiro do dia a dia</h2>
+  <span class="onde">Financeiro e fiscal</span>
+  <p class="resumo">O que vem das vendas o sistema calcula sozinho; você lança as despesas.</p>
+  <ol class="passos">
+    <li><b>Contas a pagar:</b> lance cada despesa com a conta do plano de contas, o vencimento e o fornecedor. Ao pagar, escolha de qual conta saiu o dinheiro.</li>
+    <li><b>Contas a receber:</b> cartão, Pix e app viram recebíveis com a taxa e o prazo de cada forma de pagamento. Dê baixa quando cair.</li>
+    <li><b>Conciliação bancária:</b> baixe o extrato do banco em <b>OFX</b> e suba. O sistema casa o que tem o mesmo valor e data próxima; o resto você resolve linha a linha.</li>
+    <li><b>Notas fiscais:</b> acompanhe as notas emitidas e reenvie as rejeitadas.</li>
+  </ol>
+</section>
+
+<section id="equipe">
+  <h2>Ponto, folha e comissões</h2>
+  <span class="onde">Equipe › Ponto · Comissões</span>
+  <ol class="passos">
+    <li>Em <b>Ponto</b>, veja quem está trabalhando agora, o espelho de cada pessoa, corrija batidas com motivo, lance atestado e férias.</li>
+    <li>Feche o mês: a folha vira conta a pagar e o arquivo AFD sai para a contabilidade.</li>
+    <li>Em <b>Comissões</b>, veja quanto cada pessoa vendeu no caixa e a comissão. Com faixas de meta, vale o percentual da maior faixa atingida. Venda cancelada e taxa de entrega não contam.</li>
+  </ol>
+</section>
+
+<section id="assistente">
+  <h2>Assistente (IA da equipe)</h2>
+  <span class="onde">Gestão › Assistente</span>
+  <p class="resumo">Uma IA que conhece os dados da loja e mexe no sistema por você, com as suas permissões.</p>
+  <ul>
+    <li><b>Perguntas:</b> “quanto vendemos ontem?”, “quais produtos estão abaixo do mínimo?”, “quem são as 10 clientes que mais compraram no mês?”.</li>
+    <li><b>Tarefas:</b> “cadastre o fornecedor X”, “mude o preço do whey Y para R$ 199,90”, “mova o card da Maria para Ganho”, “crie uma conta a pagar de R$ 300 para dia 10”.</li>
+    <li>Toda alteração aparece num <b>cartão para confirmar</b> antes de acontecer (ou vai direto, se “Aprovar automaticamente” estiver ligado).</li>
+    <li>Dá para anexar arquivo, colar print ou mandar áudio.</li>
+    <li>Login, senhas e chaves de integração o Assistente não mexe: isso é só pela tela.</li>
+  </ul>
+</section>
+
+<!-- ============================ ANALISAR ============================ -->
+
+<section id="analise">
+  <h2>Analisar os dados: onde olhar cada número</h2>
+  <p class="resumo">Mapa rápido de qual tela responde cada pergunta da gestão.</p>
+  <table>
+    <tr><th>Pergunta</th><th>Onde olhar</th></tr>
+    <tr><td>Quanto vendemos hoje e como está o dia?</td><td>Gestão › Painel do dia</td></tr>
+    <tr><td>Quanto vendemos e recebemos num período?</td><td>Gestão › Resumo do período</td></tr>
+    <tr><td>Estamos batendo a meta?</td><td>Gestão › Metas (e as Telas de TV)</td></tr>
+    <tr><td>A loja deu lucro? Onde está o gasto?</td><td>Financeiro › DRE</td></tr>
+    <tr><td>Gastamos mais do que o planejado?</td><td>Financeiro › Orçamento</td></tr>
+    <tr><td>Vai faltar dinheiro nos próximos dias?</td><td>Financeiro › Fluxo de caixa</td></tr>
+    <tr><td>Quanto entrou na loja e quantos compraram?</td><td>Gestão › Câmeras: fluxo e conversão</td></tr>
+    <tr><td>O que comprar e o que está parado?</td><td>Operar › Inteligência de estoque</td></tr>
+    <tr><td>Quanto perdemos em insumos e validade?</td><td>Operar › Perdas e fichas técnicas · Validades</td></tr>
+    <tr><td>Quem precisa comprar de novo? Quem sumiu?</td><td>Crescer › Recompra e relacionamento</td></tr>
+    <tr><td>De onde vêm as vendas online e dos anúncios?</td><td>Vender › Loja online · Crescer › Disparos e anúncios</td></tr>
+    <tr><td>Como está o atendimento do WhatsApp?</td><td>Crescer › Funil (quadro e conversas)</td></tr>
+    <tr><td>Quanto cada parceiro e cada vendedora trouxe?</td><td>Crescer › Parceiros · Equipe › Comissões</td></tr>
+  </table>
+  <div class="dica"><b>Atalho</b>Pergunte ao Assistente em português: “compare as vendas de novembro com outubro por categoria”. Ele busca nos dados e explica.</div>
+</section>
+
+<section id="painel">
+  <h2>Painel do dia, resumo e metas</h2>
+  <span class="onde">Gestão › Painel do dia · Resumo do período · Metas</span>
+  <ul>
+    <li><b>Painel do dia:</b> vendas de hoje, ticket médio, pedidos e avisos. Bom para abrir de manhã e no meio da tarde.</li>
+    <li><b>Resumo do período:</b> escolha as datas. <i>Vendido</i> = vendas do caixa (fora as canceladas), contando o cashback usado. <i>Recebido</i> = o que entrou no caixa. Mostra vendas por categoria (com margem), por pessoa da equipe e o recebido por forma de pagamento.</li>
+    <li><b>Metas:</b> defina a meta do mês (total, por categoria ou por pessoa) e acompanhe o quanto falta por dia para bater.</li>
+  </ul>
+</section>
+
+<section id="dre">
+  <h2>DRE, orçamento e fluxo de caixa</h2>
+  <span class="onde">Financeiro e fiscal › DRE · Orçamento · Fluxo de caixa</span>
+  <ol class="passos">
+    <li>No <b>DRE</b>, escolha o mês ou o ano. A visão <b>Ano mês a mês</b> mostra os meses lado a lado para comparar.</li>
+    <li>Escolha <b>competência</b> (pela data da venda e da despesa: mostra o resultado real do mês) ou <b>caixa</b> (pelo dia em que o dinheiro entrou ou saiu).</li>
+    <li>Abra cada grupo (receita, CMV, despesas) para ver as contas, quanto cada uma representa e os lançamentos por trás.</li>
+    <li>No <b>Orçamento</b>, defina quanto espera em cada linha do DRE no mês. A cor mostra o que passou do combinado.</li>
+    <li>No <b>Fluxo de caixa</b>, veja o que entrou e saiu e o que está previsto (recebíveis da maquininha e contas a pagar), com o saldo projetado dia a dia.</li>
+  </ol>
+  <div class="atencao"><b>Para o DRE ficar certo</b>Produtos com custo cadastrado (senão o CMV fica zero e o lucro aparece maior), todas as despesas lançadas em Contas a pagar e as taxas da maquininha configuradas.</div>
+</section>
+
+<section id="analise-estoque">
+  <h2>Estoque, perdas e compras</h2>
+  <span class="onde">Operar › Inteligência de estoque · Perdas e fichas técnicas · Validades</span>
+  <ul>
+    <li><b>Inteligência de estoque:</b> giro de cada produto, dias de estoque, o que está abaixo do mínimo, o que está parado e a sugestão de compra.</li>
+    <li><b>Perdas e fichas técnicas:</b> quanto as vendas deveriam ter gastado de cada insumo, quanto se perdeu (por motivo) e a margem de cada shake e sorvete.</li>
+    <li><b>Validades:</b> o que vence logo e os vencidos com saldo. Use para montar promoções antes de perder.</li>
+  </ul>
+</section>
+
+<section id="analise-clientes">
+  <h2>Clientes, funil e marketing</h2>
+  <span class="onde">Crescer</span>
+  <ul>
+    <li><b>Funil (quadro):</b> quantos cards em cada etapa e há quanto tempo estão parados. Card parado demais é venda esfriando.</li>
+    <li><b>Conversas:</b> filtre por “precisam da equipe” para ver quem está esperando resposta.</li>
+    <li><b>Recompra:</b> lista de quem chamar hoje. É a forma mais barata de vender de novo.</li>
+    <li><b>Disparos:</b> quanto cada disparo voltou em venda.</li>
+    <li><b>Loja online e anúncios:</b> de qual canal e de qual anúncio vieram os cadastros e pedidos.</li>
+    <li><b>Jogo do Estilingue:</b> quantos jogaram, quantos ganharam, prêmios entregues, presentes indicados e quem passou de cada nível.</li>
+    <li><b>Câmeras:</b> quantas pessoas entraram, quantas compraram (conversão) e os horários de pico, para montar a escala.</li>
+  </ul>
+</section>
+
+<section id="rotina-gestao">
+  <h2>Rotina de análise sugerida</h2>
+  <table>
+    <tr><th>Quando</th><th>O que olhar</th></tr>
+    <tr><td><span class="chip">Todo dia</span></td><td>Painel do dia, sino, conversas que precisam da equipe, fechamento do caixa, contagem de insumos.</td></tr>
+    <tr><td><span class="chip">Toda semana</span></td><td>Metas, recompra (chamar clientes), validades, inteligência de estoque e pedidos de compra, contas a pagar da semana, conciliação bancária.</td></tr>
+    <tr><td><span class="chip">Todo mês</span></td><td>DRE por competência e comparação mês a mês, orçamento, fluxo de caixa dos próximos 30 dias, fechamento do ponto e comissões, parceiros, resultado de disparos e anúncios.</td></tr>
+  </table>
+</section>
+
+<section id="suporte">
+  <h2>Suporte e dúvidas</h2>
+  <span class="onde">Configurações › Suporte da Wide · Configurações › Ajuda</span>
+  <ul>
+    <li><b>Suporte da Wide:</b> abra um chamado direto no sistema, com print se precisar. A Wide responde por lá.</li>
+    <li><b>Ajuda:</b> resumo deste tutorial dentro do sistema, com atalho para cada tela.</li>
+    <li><b>Assistente:</b> para dúvidas sobre os dados da loja, pergunte direto a ele.</li>
+  </ul>
+</section>
+
+<div class="nada" id="nada">Nada encontrado. Tente outra palavra (ex.: “caixa”, “estoque”, “IA”, “DRE”) ou pergunte ao Assistente dentro do sistema.</div>
+</main>
+</div>
+<footer>Mercearia Saudável · sistema desenvolvido pela Wide Inteligência Comercial · atualizado em dezembro de 2026</footer>
+
+<script>
+const q=document.getElementById('q'),secs=[...document.querySelectorAll('main section')],links=[...document.querySelectorAll('#menu a')],nada=document.getElementById('nada');
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+q.addEventListener('input',()=>{const t=norm(q.value.trim());let n=0;
+  secs.forEach(s=>{const ok=!t||norm(s.textContent).includes(t);s.classList.toggle('oculto',!ok);if(ok)n++;});
+  links.forEach(a=>{const s=document.querySelector(a.getAttribute('href'));a.classList.toggle('oculto',!!s&&s.classList.contains('oculto'));});
+  nada.style.display=n?'none':'block';});
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){links.forEach(a=>a.classList.toggle('ativo',a.getAttribute('href')==='#'+e.target.id));}}),{rootMargin:'-20% 0px -70% 0px'});
+secs.forEach(s=>io.observe(s));
+</script>
+</body>
+</html>
