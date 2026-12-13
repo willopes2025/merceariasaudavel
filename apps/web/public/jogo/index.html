@@ -701,7 +701,7 @@ function applyCfgToStart(){
   $("brand").textContent = cfg.storeName;
   $("pitch").textContent = cfg.pitch;
   $("consent").textContent = cfg.consent;
-  const open = cfg.active && cfg.levels.some(l=>l.on && !l.out);
+  const open = cfg.active && cfg.levels.some(l=>l.on && !l.out && l.prize);
   btn.textContent = "Jogar"; btn.disabled = !open;
   err.textContent = open ? "" : "O jogo está fechado no momento. Volte em breve!";
   const list = cfg.levels.map((p,i)=>({p,i})).filter(o=>o.p.on && o.p.prize);
@@ -755,9 +755,10 @@ function chooseLevel(){
   cfg.levels.forEach((l,i)=>{
     if(!l.on) return;
     const info = l.shots+(l.shots>1?" tiros":" tiro")+(l.aim==="nenhuma"?" · sem mira":l.aim==="curta"?" · mira curta":"");
-    card.append(h("button",{class:"lvl"+(l.out?" out":""), disabled:l.out?"":null, onclick:()=>{ goFull(true); initAudio(); show("game"); startGame(session.player, i); askTurn(); }},
+    const off = l.out || !l.prize;   // sem prêmio cadastrado ou sem estoque: não dá para escolher
+    card.append(h("button",{class:"lvl"+(off?" out":""), disabled:off?"":null, onclick:()=>{ goFull(true); initAudio(); show("game"); startGame(session.player, i); askTurn(); }},
       h("span",{class:"lvl-n",text:"Nível "+(i+1)+" · "+LVL[i]}),
-      h("span",{class:"lvl-p",text:l.out ? "Esgotado" : (l.prize || "Prêmio surpresa")}),
+      h("span",{class:"lvl-p",text:l.prize ? (l.out ? "Esgotado" : l.prize) : "Sem prêmio no momento"}),
       h("span",{class:"lvl-i",text:info})));
   });
   show("result");
@@ -833,9 +834,15 @@ function showPrize(end, res){
     }
   } else {
     sfx.lose();
-    card.append(h("h2",{text: end.hits>0 ? "Quase, "+first+"!" : "Ih, "+first+"..."}),
-      h("div",{class:"small",text:"Você derrubou "+end.hits+" de "+end.total+" gulosos no nível "+LVL[end.li]+"."}),
-      h("div",{class:"big",text:cfg.noPrizeMsg}));
+    if(end.won){   // venceu, mas o prêmio não saiu (chance configurada pela loja ou prêmio que acabou na hora)
+      card.append(h("h2",{text:"Você venceu, "+first+"!"}),
+        h("div",{class:"small",text:"Você derrubou todos os gulosos do nível "+LVL[end.li]+"."}),
+        h("div",{class:"big",text:"Desta vez o prêmio não saiu. Volte e tente de novo!"}));
+    } else {
+      card.append(h("h2",{text: end.hits>0 ? "Quase, "+first+"!" : "Ih, "+first+"..."}),
+        h("div",{class:"small",text:"Você derrubou "+end.hits+" de "+end.total+" gulosos no nível "+LVL[end.li]+"."}),
+        h("div",{class:"big",text:cfg.noPrizeMsg}));
+    }
   }
   card.append(h("button",{class:"btn ghost",text:"Próximo jogador",onclick:backToStart}));
 }
