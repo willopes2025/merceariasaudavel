@@ -1,5 +1,5 @@
 {
-  "atualizadoEm": "2026-12-13T12:00:00-03:00",
+  "atualizadoEm": "2026-12-13T16:00:00-03:00",
   "sistema": "mercearia.wideic.com",
   "entregas": [
     {
@@ -8,7 +8,7 @@
       "itens": [
         {
           "area": "Marketing e campanhas",
-          "texto": "Jogo do estilingue para as clientes jogarem no celular, em mercearia.wideic.com/jogo. Para jogar, a cliente informa nome e celular. São quatro níveis (fácil, médio, difícil e muito difícil), cada um com seu prêmio; ela leva o prêmio do nível mais alto que vencer e recebe um código para mostrar no caixa."
+          "texto": "Jogo do estilingue para as clientes jogarem no celular, em mercearia.wideic.com/jogo. A cliente informa nome e celular, escolhe um dos quatro níveis (fácil, médio, difícil e muito difícil) pelo prêmio que quer e, se derrubar todos os gulosos, recebe um código para mostrar no caixa."
         },
         {
           "area": "Marketing e campanhas",
@@ -17,6 +17,10 @@
         {
           "area": "Marketing e campanhas",
           "texto": "Nova tela Crescer › Jogo do estilingue: define o prêmio, o estoque, a chance, os tiros e a mira de cada nível, o limite por celular (uma vez por dia, uma vez só ou livre) e a validade dos códigos. Mostra quem jogou, quantas passaram de cada nível, e tem os botões para marcar prêmio e presente como entregues e para liberar um celular para jogar de novo."
+        },
+        {
+          "area": "Marketing e campanhas",
+          "texto": "A fase do jogo é jogada com o celular deitado e ocupa a tela inteira, com os personagens maiores. Nome e celular continuam sendo digitados com o celular em pé; ao começar a fase, ela já aparece deitada. Nível com prêmio sem estoque aparece como esgotado."
         }
       ]
     },

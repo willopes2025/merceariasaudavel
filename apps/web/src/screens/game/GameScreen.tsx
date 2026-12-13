@@ -95,7 +95,7 @@ function SettingsForm({ initial, given, giftsGiven }: { initial: GameSettings; g
       </div>
 
       <p className="text-sm text-ink-soft">
-        A cliente começa no nível 1. Derrubou todos os gulosos, passa para o próximo. Quando erra, leva o prêmio do nível mais alto que venceu; se ele estiver sem estoque ou não passar na chance, leva o do nível anterior.
+        A cliente escolhe o nível pelo prêmio que quer e joga só esse nível. Derrubou todos os gulosos, leva o prêmio dele. Nível com prêmio sem estoque aparece como esgotado e não pode ser escolhido.
       </p>
       <div className="grid gap-3 md:grid-cols-2">
         {form.levels.map((level, i) => (
@@ -140,7 +140,7 @@ function SettingsForm({ initial, given, giftsGiven }: { initial: GameSettings; g
               Ativo
             </label>
           </div>
-          <p className="text-xs text-ink-soft">Para quem não passa de nenhum nível.</p>
+          <p className="text-xs text-ink-soft">Para quem não vence o nível que escolheu.</p>
           <PrizeFields value={form.consolation} onChange={(next) => set({ consolation: next })} given={given[gamePrizeKey(null)] ?? 0} />
         </section>
         <section className="card space-y-3 p-4">
@@ -261,7 +261,7 @@ export function GameScreen() {
   const data = overview.data;
   return (
     <div className="max-w-5xl space-y-4">
-      <PageHeader title="Jogo do estilingue" subtitle="A cliente dá nome e celular, derruba os gulosos e ganha o prêmio do nível mais alto que vencer. Mostre o código no caixa para entregar." />
+      <PageHeader title="Jogo do estilingue" subtitle="A cliente dá nome e celular, escolhe o nível pelo prêmio que quer e ganha se derrubar todos os gulosos. Mostre o código no caixa para entregar." />
       <div className="card flex flex-wrap items-center gap-3 p-4">
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium uppercase tracking-wide text-ink-soft">Link do jogo</p>

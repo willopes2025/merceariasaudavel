@@ -18,20 +18,23 @@ describe('pickGamePrize', () => {
     s.consolation.on = false;
     expect(pickGamePrize(s, 0, {})).toBeNull();
   });
-  it('sem estoque, cai para o nível de baixo', () => {
+  it('sem estoque, não cai para o nível de baixo', () => {
     const s = settings();
     s.levels[2]!.stock = 2;
     expect(pickGamePrize(s, 3, { L3: 1 })?.key).toBe('L3');
-    expect(pickGamePrize(s, 3, { L3: 2 })?.key).toBe('L2');
+    expect(pickGamePrize(s, 3, { L3: 2 })?.key).toBe('L0');
   });
-  it('respeita a chance e pula nível desligado ou sem prêmio', () => {
+  it('respeita a chance e não dá prêmio de nível desligado ou sem prêmio', () => {
     const s = settings();
     s.levels[3]!.chance = 10;
-    expect(pickGamePrize(s, 4, {}, () => 0.5)?.key).toBe('L3');
+    s.consolation.on = false;
+    expect(pickGamePrize(s, 4, {}, () => 0.5)).toBeNull();
     expect(pickGamePrize(s, 4, {}, () => 0.05)?.key).toBe('L4');
     s.levels[2]!.on = false;
     s.levels[1]!.prize = '';
-    expect(pickGamePrize(s, 4, {}, () => 0.5)?.key).toBe('L1');
+    expect(pickGamePrize(s, 3, {})).toBeNull();
+    expect(pickGamePrize(s, 2, {})).toBeNull();
+    expect(pickGamePrize(s, 1, {})?.key).toBe('L1');
   });
 });
 
@@ -40,10 +43,12 @@ describe('schemas do jogo', () => {
     expect(gameStartSchema.parse({ name: ' Ana ', phone: '(84) 98111-2233' })).toEqual({ name: 'Ana', phone: '5584981112233' });
     expect(gameStartSchema.safeParse({ name: 'Ana', phone: '123' }).success).toBe(false);
   });
-  it('resultado não pode vencer mais do que jogou', () => {
+  it('resultado: vence o nível escolhido ou nenhum', () => {
     const token = 'a'.repeat(32);
     expect(gameResultSchema.safeParse({ token, cleared: 2, tried: 1, final: true }).success).toBe(false);
-    expect(gameResultSchema.safeParse({ token, cleared: 1, tried: 2, final: true }).success).toBe(true);
+    expect(gameResultSchema.safeParse({ token, cleared: 1, tried: 2, final: true }).success).toBe(false);
+    expect(gameResultSchema.safeParse({ token, cleared: 0, tried: 2, final: true }).success).toBe(true);
+    expect(gameResultSchema.safeParse({ token, cleared: 2, tried: 2, final: true }).success).toBe(true);
   });
   it('configuração: estoque vazio vira sem limite e exige os 4 níveis', () => {
     const parsed = gameSettingsSchema.parse({ ...settings(), levels: settings().levels.map((l) => ({ ...l, stock: '' })) });

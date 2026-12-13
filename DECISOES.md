@@ -197,8 +197,13 @@ Leia antes de mexer. Cada linha é uma decisão já tomada; mudar exige combinar
 ## Jogo do estilingue
 - Página pública em `/jogo` (arquivo único em `apps/web/public/jogo`, sem login); a gestão fica em Crescer › Jogo do
   estilingue. A fase roda no celular, mas prêmio, estoque, chance e limite por celular são decididos no servidor.
-- Quatro níveis fixos, um prêmio por nível; a cliente leva o do nível mais alto que venceu. Os prêmios nascem vazios:
-  quem define é a Mercearia.
+- Quatro níveis fixos, um prêmio por nível. A cliente escolhe o nível pelo prêmio que quer e joga só esse; venceu, leva
+  o prêmio dele (sem cair para o de outro nível). Nível com prêmio sem estoque aparece esgotado. Os prêmios nascem
+  vazios: quem define é a Mercearia.
+- A fase é sempre deitada e em tela cheia: no Android o jogo pede tela cheia e trava a orientação; no iPhone (que não
+  deixa o site fazer isso) a fase é desenhada girada quando o celular está em pé. Formulários e prêmio seguem o celular.
+- Dificuldade dos níveis foi calibrada por simulação de tiros (não com gente jogando); o painel mostra quantas
+  tentaram e quantas venceram cada nível para ajustar tiros e mira.
 - Com o presente ligado, o código do prêmio só aparece depois que a ganhadora informa nome e celular de outra pessoa.
   O sistema não manda mensagem para a presenteada: quem avisa é a ganhadora, pelo WhatsApp dela (link pronto).
   Cada celular só pode ter um presente esperando retirada, e ninguém presenteia o próprio número.

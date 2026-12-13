@@ -3,7 +3,7 @@ import { normalizePhone } from './br';
 
 /**
  * Jogo do estilingue (página pública em /jogo): a cliente dá nome e celular,
- * joga 4 níveis em sequência e leva o prêmio do nível mais alto que venceu.
+ * escolhe um dos 4 níveis pelo prêmio que quer e leva esse prêmio se vencer.
  * Prêmio, estoque, chance e limite por celular são sempre decididos no servidor.
  */
 
@@ -51,7 +51,7 @@ export type GameSettingsInput = z.input<typeof gameSettingsSchema>;
 
 export const GAME_DEFAULTS: GameSettings = {
   active: true,
-  pitch: 'Passe de nível derrubando os gulosos. Quanto mais longe você for, melhor o prêmio.',
+  pitch: 'Escolha o nível pelo prêmio que você quer e derrube os gulosos.',
   consent: 'Ao jogar, você aceita receber novidades da loja pelo WhatsApp.',
   limit: 'dia',
   validDays: 7,
@@ -84,10 +84,8 @@ export interface GamePrizePick {
 export function pickGamePrize(settings: GameSettings, cleared: number, given: Record<string, number>, random: () => number = Math.random): GamePrizePick | null {
   const ok = (p: { on: boolean; prize: string; chance: number; stock: number | null }, key: string) =>
     p.on && p.prize !== '' && (p.stock == null || (given[key] ?? 0) < p.stock) && random() * 100 < p.chance;
-  for (let i = Math.min(cleared, settings.levels.length) - 1; i >= 0; i--) {
-    const level = settings.levels[i]!;
-    if (ok(level, gamePrizeKey(i))) return { key: gamePrizeKey(i), name: level.prize, desc: level.desc };
-  }
+  const level = cleared > 0 ? settings.levels[cleared - 1] : undefined;
+  if (level && ok(level, gamePrizeKey(cleared - 1))) return { key: gamePrizeKey(cleared - 1), name: level.prize, desc: level.desc };
   const c = settings.consolation;
   return ok(c, gamePrizeKey(null)) ? { key: gamePrizeKey(null), name: c.prize, desc: c.desc } : null;
 }
@@ -101,7 +99,7 @@ export interface GamePublic {
   consent: string;
   showPrizes: boolean;
   noPrizeMsg: string;
-  levels: Array<{ on: boolean; shots: number; aim: GameAim; prize: string; desc: string }>;
+  levels: Array<{ on: boolean; shots: number; aim: GameAim; prize: string; desc: string; /** Prêmio sem estoque. */ out: boolean }>;
   /** Presente que a ganhadora manda para alguém (vazio = não tem). */
   gift: { prize: string; desc: string } | null;
 }
@@ -130,13 +128,13 @@ export interface GameStartResult {
 export const gameResultSchema = z
   .object({
     token: z.string().regex(/^[a-f0-9]{32}$/),
-    /** Nível mais alto vencido (0 = nenhum) e nível mais alto jogado. */
+    /** `tried` = nível que a cliente escolheu; `cleared` = o mesmo nível se venceu, 0 se não. */
     cleared: z.number().int().min(0).max(GAME_LEVELS.length),
     tried: z.number().int().min(1).max(GAME_LEVELS.length),
     /** A partida acabou: o servidor sorteia o prêmio e fecha. */
     final: z.boolean(),
   })
-  .refine((d) => d.cleared <= d.tried, { message: 'Resultado inválido', path: ['cleared'] });
+  .refine((d) => d.cleared === 0 || d.cleared === d.tried, { message: 'Resultado inválido', path: ['cleared'] });
 export type GameResultInput = z.infer<typeof gameResultSchema>;
 export interface GameResult {
   finished: boolean;

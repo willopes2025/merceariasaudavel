@@ -28,7 +28,8 @@ import type { RequestContext } from '../../common/tenancy/request-context';
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newCode = (prefix: 'MS' | 'PR') => `${prefix}-${Array.from({ length: 5 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('')}`;
 /** Ninguém vence um nível em menos tempo que isto; resultado mais rápido é recusado. */
-const MIN_SECONDS_PER_LEVEL = 4;
+const MIN_SECONDS_TO_WIN = 4;
+const OLD_PITCH = 'Passe de nível derrubando os gulosos. Quanto mais longe você for, melhor o prêmio.';
 /** Cadastros por IP a cada 10 minutos (o aparelho do balcão e o wi-fi da loja dividem o IP). */
 const STARTS_PER_WINDOW = 40;
 const WINDOW_MS = 10 * 60_000;
@@ -73,7 +74,9 @@ export class GameService {
   private async settingsOf(tenantId: string, db: Pick<Db, 'gameSettings'> = this.prisma): Promise<GameSettings> {
     const row = await db.gameSettings.findUnique({ where: { tenantId } });
     const parsed = row ? gameSettingsSchema.safeParse(row.config) : null;
-    return parsed?.success ? parsed.data : GAME_DEFAULTS;
+    if (!parsed?.success) return GAME_DEFAULTS;
+    // Chamada antiga (de quando os níveis eram em sequência) vira a atual.
+    return parsed.data.pitch === OLD_PITCH ? { ...parsed.data, pitch: GAME_DEFAULTS.pitch } : parsed.data;
   }
 
   // ---------------------------------------------------------------- página do jogo (pública)
@@ -81,6 +84,7 @@ export class GameService {
   async publicConfig(slug: string): Promise<GamePublic> {
     const t = await this.tenant(slug);
     const s = await this.settingsOf(t.tenantId);
+    const given = await this.given(t.tenantId, s);
     return {
       storeName: t.storeName,
       storePhone: t.phone,
@@ -89,7 +93,7 @@ export class GameService {
       consent: s.consent,
       showPrizes: s.showPrizes,
       noPrizeMsg: s.noPrizeMsg,
-      levels: s.levels.map((l) => ({ on: l.on, shots: l.shots, aim: l.aim, prize: l.prize, desc: l.desc })),
+      levels: s.levels.map((l, i) => ({ on: l.on, shots: l.shots, aim: l.aim, prize: l.prize, desc: l.desc, out: l.stock != null && (given[gamePrizeKey(i)] ?? 0) >= l.stock })),
       gift: (await this.giftAvailable(t.tenantId, s)) ? { prize: s.gift.prize, desc: s.gift.desc } : null,
     };
   }
@@ -114,9 +118,9 @@ export class GameService {
     const play = await this.prisma.gamePlay.findFirst({ where: { id: playId, tenantId: t.tenantId, token: input.token } });
     if (!play) throw new NotFoundError('partida');
     if (play.finishedAt) return this.toResult(play);
-    const cleared = Math.max(play.levelCleared, input.cleared);
-    const tried = Math.max(play.levelTried, input.tried, cleared);
-    if (cleared > 0 && Date.now() - play.createdAt.getTime() < cleared * MIN_SECONDS_PER_LEVEL * 1000) throw new DomainError('GAME_TOO_FAST', 'Resultado recusado.');
+    const cleared = input.cleared;
+    const tried = input.tried;
+    if (cleared > 0 && Date.now() - play.createdAt.getTime() < MIN_SECONDS_TO_WIN * 1000) throw new DomainError('GAME_TOO_FAST', 'Resultado recusado.');
     if (!input.final) {
       await this.prisma.gamePlay.updateMany({ where: { id: play.id, finishedAt: null }, data: { levelCleared: cleared, levelTried: tried } });
       return { finished: false, prize: null, giftRequired: false, gift: null };
@@ -262,7 +266,7 @@ export class GameService {
       count({ code: { not: null } }),
       count({ redeemedAt: { not: null } }),
       this.settingsOf(tenantId),
-      ...GAME_LEVELS.flatMap((_, i) => [count({ levelTried: { gte: i + 1 } }), count({ levelCleared: { gte: i + 1 } })]),
+      ...GAME_LEVELS.flatMap((_, i) => [count({ levelTried: i + 1 }), count({ levelCleared: i + 1 })]),
     ]);
     const sent = await this.prisma.gameGift.findMany({ where: { tenantId, playId: { in: plays.filter((p) => p.giftRequired).map((p) => p.id) } }, select: { playId: true, name: true } });
     const giftTo = new Map(sent.map((g) => [g.playId, g.name]));

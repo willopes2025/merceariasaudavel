@@ -124,11 +124,11 @@ await check('quem não passa de nenhum nível não ganha nada (sem consolação)
 });
 
 let winner;
-await check('leva o prêmio do nível mais alto vencido, com código, e o sorteio acontece uma vez só', async () => {
+await check('leva o prêmio do nível escolhido, com código, e o sorteio acontece uma vez só', async () => {
   winner = await start(undefined, 'Maria Ganhadora');
   await age(winner.playId);
-  ok(await call(game(`/plays/${winner.playId}/result`), { method: 'POST', body: { token: winner.token, cleared: 1, tried: 2, final: false } }));
-  const r = ok(await finish(winner, 3, 4));
+  ok(await call(game(`/plays/${winner.playId}/result`), { method: 'POST', body: { token: winner.token, cleared: 0, tried: 3, final: false } }));
+  const r = ok(await finish(winner, 3, 3));
   assert.equal(r.prize.name, 'Brinde difícil');
   assert.match(r.prize.code, /^MS-[A-Z2-9]{5}$/);
   assert.equal(r.giftRequired, false);
@@ -138,20 +138,24 @@ await check('leva o prêmio do nível mais alto vencido, com código, e o sortei
   winner.code = r.prize.code;
 });
 
-await check('estoque acabou: o próximo leva o prêmio do nível de baixo', async () => {
+await check('estoque acabou: o nível aparece esgotado e quem vence não leva o prêmio de outro nível', async () => {
+  assert.equal(ok(await call(game(''))).levels[2].out, true);
   const p = await start();
   await age(p.playId);
-  assert.equal(ok(await finish(p, 3)).prize.name, 'Brinde médio');
+  assert.equal(ok(await finish(p, 3)).prize, null);
 });
 
-await check('nível desligado ou sem prêmio é pulado; consolação entra para quem não venceu', async () => {
+await check('nível sem prêmio não dá o de outro nível; consolação entra para quem não levou', async () => {
   const s = settings({ consolation: { on: true, prize: 'Balinha', desc: '', chance: 100, stock: null } });
   s.levels[1].on = false;
   s.levels[2].prize = '';
   await save(s);
   const a = await start();
   await age(a.playId);
-  assert.equal(ok(await finish(a, 3)).prize.name, 'Brinde fácil');
+  assert.equal(ok(await finish(a, 3)).prize.name, 'Balinha');
+  const c = await start();
+  await age(c.playId);
+  assert.equal(ok(await finish(c, 1)).prize.name, 'Brinde fácil');
   const b = await start();
   assert.equal(ok(await finish(b, 0)).prize.name, 'Balinha');
 });

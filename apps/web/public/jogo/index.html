@@ -2,7 +2,13 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#214725">
+<link rel="manifest" href="/jogo/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <title>Estilingue Saudável</title>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -18,6 +24,7 @@
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
+body{height:100dvh;position:fixed;inset:0;width:100%;overscroll-behavior:none}
 body{background:var(--creme);color:var(--tinta);font-family:var(--texto);font-size:16px;line-height:1.4;overflow:hidden;
   -webkit-tap-highlight-color:transparent}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -25,6 +32,8 @@ button{cursor:pointer}
 :focus-visible{outline:3px solid var(--laranja);outline-offset:2px}
 .screen{position:absolute;inset:0;display:none}
 .screen.on{display:flex}
+/* Celular em pé na hora da fase (iPhone não deixa o site girar a tela): a fase é desenhada deitada. */
+body.rot #game{position:fixed;inset:auto;top:0;left:100vw;width:100vh;width:100dvh;height:100vw;height:100dvw;transform-origin:0 0;transform:rotate(90deg)}
 .dots{background-color:var(--creme);background-image:radial-gradient(rgba(58,34,25,.07) 1.2px,transparent 1.3px);background-size:14px 14px}
 
 /* ---------- Início ---------- */
@@ -48,6 +57,12 @@ button{cursor:pointer}
 .btn.alt{background:var(--terracota);box-shadow:0 4px 0 #7f2e20}
 .btn.ghost{background:transparent;color:var(--tinta);box-shadow:none;border:2px solid var(--linha)}
 .btn.sm{padding:9px 12px;font-size:14px;border-radius:10px;box-shadow:none}
+.lvl{border:2px solid var(--linha);background:var(--creme);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;text-align:left;width:100%}
+.lvl:active{border-color:var(--terracota)}
+.lvl .lvl-n{font-size:12.5px;font-weight:700;color:var(--terracota);text-transform:uppercase;letter-spacing:.04em}
+.lvl .lvl-p{font-family:var(--display);font-weight:700;font-size:19px;line-height:1.15}
+.lvl .lvl-i{font-size:12.5px;color:#6b5348}
+.lvl.out{opacity:.5}
 .prizes-peek{background:var(--papel);border:2px dashed var(--bege);border-radius:14px;padding:12px 14px}
 .prizes-peek h2{font-family:var(--display);font-size:17px;margin:0 0 6px;color:var(--terracota)}
 .prizes-peek ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-size:14.5px}
@@ -56,13 +71,14 @@ button{cursor:pointer}
 
 /* ---------- Jogo ---------- */
 #game{flex-direction:column;background:#F3E9D2}
-#hud{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;background:var(--verde);color:var(--creme);font-weight:700;font-size:15px}
-#hud .pill{background:rgba(255,255,255,.14);border-radius:999px;padding:5px 12px;white-space:nowrap}
+/* O placar fica por cima da cena, para o jogo ocupar a tela inteira. */
+#hud{position:absolute;top:0;left:0;right:0;z-index:2;pointer-events:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left));color:var(--creme);font-weight:700;font-size:14px}
+#hud .pill,#hud .who{background:rgba(33,71,37,.88);border-radius:999px;padding:5px 12px;white-space:nowrap}
 #hud .who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--display)}
-#snd{border:0;background:transparent;color:var(--creme);font-size:18px;padding:4px 6px}
+#snd{border:0;background:rgba(33,71,37,.88);border-radius:999px;color:var(--creme);font-size:16px;padding:5px 9px;pointer-events:auto}
 #stage{flex:1;position:relative;min-height:0}
 #cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
-#tip{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(58,34,25,.82);color:#fff;border-radius:999px;padding:8px 16px;font-weight:700;font-size:14px;pointer-events:none;white-space:nowrap;transition:opacity .3s}
+#tip{position:absolute;left:50%;top:calc(52px + env(safe-area-inset-top));transform:translateX(-50%);background:rgba(58,34,25,.82);color:#fff;border-radius:999px;padding:8px 16px;font-weight:700;font-size:14px;pointer-events:none;white-space:nowrap;transition:opacity .3s}
 
 /* ---------- Resultado ---------- */
 #result{align-items:center;justify-content:center;padding:18px;background:rgba(33,71,37,.72);z-index:5;overflow-y:auto}
@@ -165,7 +181,6 @@ async function call(path, body){
   if(!res.ok){ const err = new Error((data && data.error && data.error.message) || "Não deu certo. Tente de novo."); err.code = data && data.error && data.error.code; throw err; }
   return data;
 }
-function nextLevel(after){ for(let i=after+1;i<LVL.length;i++) if(cfg.levels[i] && cfg.levels[i].on) return i; return -1; }
 
 /* ================= som ================= */
 let AC = null, soundOn = true;
@@ -291,21 +306,22 @@ function drawVillain(c, kind, x, y, r, ang, hurt){
 const M = window.Matter;
 const W=1150, VH=640, GY=560, AX=170, AY=425, MAXPULL=110, POWER=.16, HR=20, VR=22, GSTEP=.001*(1000/60)*(1000/60), FA=.001;
 const cv = $("cv"), ctx = cv.getContext("2d");
-let G = null, raf = 0, cw=0, ch=0, dpr=1, scale=1;
+let G = null, raf = 0, cw=0, ch=0, dpr=1, scale=1, base=1, cropY=.86;
+const NEAR_W=262, NEAR_WL=640;   // quantas unidades do cenário cabem na largura durante a mira: em pé e deitado
 
 /* 4 níveis fixos. Blocos [x, y, largura, altura, tipo]: w madeira, g vidro, s pedra fixa. Gulosos [x, y] (chão em 560). */
 const LEVELS = [
-  { hp:3, wood:14, glass:5, focus:700,
-    b:[[760,530,60,60,"w"]],
-    v:[[640,538],[760,478]] },
-  { hp:6, wood:22, glass:8, focus:900,
+  { hp:5, wood:14, glass:5, focus:760,
+    b:[[760,530,60,60,"w"],[690,520,16,80,"g"]],
+    v:[[640,538],[760,478],[900,538]] },
+  { hp:9, wood:32, glass:12, focus:900,
     b:[[795,515,20,90,"w"],[885,515,20,90,"w"],[840,462,134,16,"w"],[955,515,16,90,"g"]],
     v:[[840,538],[840,432],[1010,538]] },
-  { hp:9, wood:30, glass:12, focus:890,
+  { hp:10, wood:34, glass:13, focus:890,
     b:[[770,510,16,100,"g"],[815,520,20,80,"w"],[900,520,20,80,"w"],[985,520,20,80,"w"],[857,472,104,16,"w"],[943,472,104,16,"w"],
        [865,429,18,70,"w"],[935,429,18,70,"w"],[900,386,110,16,"w"]],
     v:[[857,538],[943,538],[900,356]] },
-  { hp:10, wood:30, glass:12, focus:880,   // três abrigos de pedra: um tiro certo para cada guloso
+  { hp:14, wood:30, glass:12, focus:880,   // três abrigos de pedra: um tiro certo para cada guloso
     b:[[650,470,120,16,"s"],[702,517,16,78,"s"],[600,548,16,24,"s"],[828,505,20,110,"s"],[922,505,20,110,"s"],[1000,490,40,140,"s"]],
     v:[[665,538],[875,538],[1000,398]] }
 ];
@@ -331,7 +347,7 @@ function startGame(player, li){
   });
   M.Composite.add(engine.world, bodies);
   G = { engine, player, li, total:lvl.v.length, aimN:AIM_STEPS[lc.aim], focus:lvl.focus, state:"intro", t:0, settle:100, shot:0, shots:lc.shots, hits:0, hero:null, pull:{x:0,y:0}, down:null,
-        cam:{x:W}, parts:[], floats:[], dead:[], shake:0, still:0, flyT:0, acc:0, last:performance.now(), ended:false, lastPull:0 };
+        cam:{x:W,y:0,z:1}, span:[Math.min(...lvl.b.map(b=>b[0]-b[2]/2), ...lvl.v.map(v=>v[0]-VR))-45, Math.max(...lvl.b.map(b=>b[0]+b[2]/2), ...lvl.v.map(v=>v[0]+VR))+45], parts:[], floats:[], dead:[], shake:0, still:0, flyT:0, acc:0, last:performance.now(), ended:false, lastPull:0 };
   M.Events.on(engine, "collisionStart", ev=>{
     if(G.settle>0) return;
     for(const p of ev.pairs){
@@ -342,7 +358,8 @@ function startGame(player, li){
     }
   });
   resize();
-  G.cam.x = camMax();
+  G.cam.z = Math.min(1, cw/base/(G.span[1]-G.span[0])); scale = base*G.cam.z;
+  G.cam.x = clamp((G.span[0]+G.span[1])/2 - viewW()/2, camMin(), camMax());
   updateHud();
   $("tip").style.opacity = 0;
   raf = requestAnimationFrame(loop);
@@ -368,6 +385,8 @@ function removeDead(){
   G.dead.length=0;
 }
 function viewW(){ return cw/scale; }
+function groundPx(){ return ch*cropY; }   // onde o chão fica na tela
+function viewTop(){ return GY - groundPx()/scale; }
 function camMax(){ return viewW()>=W ? (W-viewW())/2 : W-viewW(); }
 function camMin(){ return viewW()>=W ? (W-viewW())/2 : 0; }
 function heroKind(i){ return HEROES[i % HEROES.length].key; }
@@ -419,7 +438,16 @@ function step(){
     g.flyT++;
     if(g.flyT===50 && !g.ended){ g.ended=true; finishLevel(); }
   }
+  // zoom: de perto na mira e no voo; aberto (cabendo a estrutura) na apresentação e depois do tiro
+  const wide = g.state==="settle" || g.state==="over" || (g.state==="intro" && g.t<95);
+  const zFit = Math.min(1, cw/base/(g.span[1]-g.span[0]));
+  const tz = wide ? zFit : 1;
+  g.cam.z += (tz-g.cam.z)*.08; scale = base*g.cam.z;
+  if(wide && zFit<1) target = clamp((g.span[0]+g.span[1])/2 - viewW()/2, camMin(), camMax());
   g.cam.x += (target-g.cam.x)*.07;
+  // vertical: só sai do chão quando o herói voa acima do topo da tela
+  const ty = g.state==="fly" && g.hero ? Math.max(0, viewTop() - (g.hero.position.y - 90)) : 0;
+  g.cam.y += (ty-g.cam.y)*(ty>g.cam.y ? .2 : .06);
 }
 function loop(now){
   raf = requestAnimationFrame(loop);
@@ -430,23 +458,32 @@ function loop(now){
   draw();
 }
 function resize(){
-  const r = $("stage").getBoundingClientRect();
+  const st = $("stage"), r = { width:st.clientWidth, height:st.clientHeight };   // tamanho do layout (não muda quando a fase está girada)
   dpr = Math.min(2.5, window.devicePixelRatio||1);
   cw = Math.max(50, r.width); ch = Math.max(50, r.height);
   cv.width = Math.round(cw*dpr); cv.height = Math.round(ch*dpr);
-  scale = ch/VH;
+  // Em pé, a mira fica de perto (personagens grandes) e a câmera abre para mostrar a barraca inteira dos gulosos.
+  const tall = cw<ch;
+  base = tall ? cw/NEAR_W : Math.max(ch/VH, Math.min(cw/NEAR_WL, ch/260, 1.7));   // deitado: de perto, mas sempre com 260 de altura à vista
+  cropY = tall ? .8 : .86;                     // fração da altura onde fica o chão
+  scale = base*(G ? G.cam.z : 1);
 }
-window.addEventListener("resize", ()=>{ if(G) resize(); drawCast(); });
+window.addEventListener("resize", ()=>{ setRot(); if(G) resize(); drawCast(); });
 
 function drawBg(c, x0, x1){
-  const top = -(ch/scale - VH) - 20;
+  const top = viewTop() - 20 - G.cam.y;
   const gr = c.createLinearGradient(0,top,0,GY);
   gr.addColorStop(0,"#F6E3B9"); gr.addColorStop(1,"#F3EBDD");
   c.fillStyle=gr; c.fillRect(x0-20, top, x1-x0+40, GY-top);
   const cx = G.cam.x;
+  const sunY = Math.max(120, viewTop() + 95) - G.cam.y*.5;
   // sol
-  c.fillStyle="rgba(233,153,35,.28)"; c.beginPath(); c.arc(cx*.85+viewW()*.72, 120, 74, 0, 7); c.fill();
-  c.fillStyle="#E99923"; c.beginPath(); c.arc(cx*.85+viewW()*.72, 120, 46, 0, 7); c.fill();
+  c.fillStyle="rgba(233,153,35,.28)"; c.beginPath(); c.arc(cx*.85+viewW()*.72, sunY, 50, 0, 7); c.fill();
+  c.fillStyle="#E99923"; c.beginPath(); c.arc(cx*.85+viewW()*.72, sunY, 30, 0, 7); c.fill();
+  // nuvens
+  c.fillStyle="rgba(255,255,255,.55)";
+  for(let i=-1;i<9;i++){ const nx=i*210+40+cx*.9+(i%2?70:0), ny=sunY+70+(i%3)*58-G.cam.y*.3; if(nx<x0-110||nx>x1+20) continue;
+    c.beginPath(); c.arc(nx,ny,17,0,7); c.arc(nx+22,ny-9,23,0,7); c.arc(nx+50,ny,19,0,7); c.rect(nx,ny-2,50,19); c.fill(); }
   // morros
   const hill=(par, base, amp, wl, col)=>{ c.fillStyle=col; c.beginPath(); c.moveTo(x0-20,GY);
     for(let x=x0-20;x<=x1+20;x+=20){ const wx=x-cx*par; c.lineTo(x, base-amp*Math.sin(wx/wl)-amp*.4*Math.sin(wx/(wl*.37)+1)); }
@@ -466,7 +503,7 @@ function drawBg(c, x0, x1){
 }
 function draw(){
   const g=G, c=ctx;
-  const offY = ch - VH*scale;
+  const offY = groundPx() - GY*scale + g.cam.y*scale;
   const sx = g.shake>0 ? (Math.random()-.5)*g.shake*.8 : 0;
   c.setTransform(dpr*scale,0,0,dpr*scale,(-g.cam.x*scale+sx)*dpr, offY*dpr);
   const x0=g.cam.x, x1=g.cam.x+viewW();
@@ -524,7 +561,7 @@ function draw(){
   c.globalAlpha=1;
   // seta para os gulosos quando estão fora da tela
   if((g.state==="aim"||g.state==="drag") && viewW()<W-40){
-    const ax=x1-34, ay=250+Math.sin(g.t/10)*6;
+    const ax=x1-34, ay=viewTop()+ch*.3/scale+Math.sin(g.t/10)*6;
     c.fillStyle="rgba(183,70,49,.9)"; c.beginPath(); c.moveTo(ax+20,ay); c.lineTo(ax,ay-14); c.lineTo(ax,ay+14); c.fill();
     c.font="700 15px 'DM Sans', sans-serif"; c.textAlign="right"; c.fillText("gulosos", ax-8, ay+5);
   }
@@ -541,7 +578,7 @@ cv.addEventListener("pointerdown", e=>{
 });
 cv.addEventListener("pointermove", e=>{
   if(!G || G.state!=="drag") return;
-  const p=ptr(e); let dx=(p.x-G.down.x)/scale, dy=(p.y-G.down.y)/scale;
+  const p=ptr(e); const sx=(p.x-G.down.x)/scale, sy=(p.y-G.down.y)/scale; let dx = rot ? sy : sx, dy = rot ? -sx : sy;
   const L=Math.hypot(dx,dy); if(L>MAXPULL){ dx*=MAXPULL/L; dy*=MAXPULL/L; }
   if(AY+dy>GY-HR) dy=GY-HR-AY;
   G.pull={x:dx,y:dy};
@@ -571,7 +608,28 @@ function updateHud(){
 }
 
 /* ================= fluxo ================= */
-function show(id){ for(const s of document.querySelectorAll(".screen")) s.classList.toggle("on", s.id===id || (id==="result" && s.id==="game")); }
+/* Tela cheia e deitada. Precisa partir de um toque; onde o navegador não deixa (iPhone), o jogo segue normal. */
+function goFull(){
+  try{
+    const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+    const lock = ()=>{ try{ const r = screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape"); if(r && r.catch) r.catch(()=>{}); }catch(_){} };
+    if(document.fullscreenElement || document.webkitFullscreenElement || !req){ lock(); return; }
+    const r = req.call(el, { navigationUI:"hide" });
+    if(r && r.then) r.then(lock).catch(()=>{}); else lock();
+  }catch(_){}
+}
+let rot = false;
+function setRot(){
+  rot = document.body.classList.contains("playing") && matchMedia("(orientation:portrait) and (pointer:coarse)").matches;
+  document.body.classList.toggle("rot", rot);
+  $("tip").textContent = rot ? "Vire o celular de lado · puxe para trás e solte" : "Puxe para trás e solte";
+}
+function show(id){
+  for(const s of document.querySelectorAll(".screen")) s.classList.toggle("on", s.id===id || (id==="result" && s.id==="game"));
+  document.body.classList.toggle("playing", id==="game");   // só a fase é deitada; formulários e prêmio seguem o celular
+  setRot(); if(G) resize();
+  if(id!=="game"){ try{ screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); }catch(_){} }
+}
 let play = null, session = null;
 
 function applyCfgToStart(){
@@ -581,13 +639,13 @@ function applyCfgToStart(){
   $("brand").textContent = cfg.storeName;
   $("pitch").textContent = cfg.pitch;
   $("consent").textContent = cfg.consent;
-  const open = cfg.active && nextLevel(-1) >= 0;
+  const open = cfg.active && cfg.levels.some(l=>l.on && !l.out);
   btn.textContent = "Jogar"; btn.disabled = !open;
   err.textContent = open ? "" : "O jogo está fechado no momento. Volte em breve!";
   const list = cfg.levels.map((p,i)=>({p,i})).filter(o=>o.p.on && o.p.prize);
   if(open && cfg.showPrizes && list.length){
     peek.style.display = "";
-    peek.append(h("h2",{text:"Um prêmio para cada nível"}),
+    peek.append(h("h2",{text:"Escolha o nível pelo prêmio"}),
       h("ul",null,list.map(o=>h("li",null,h("span",{text:o.p.prize}),h("span",{text:"Nível "+(o.i+1)+" · "+LVL[o.i]})))));
   }
 }
@@ -604,6 +662,7 @@ $("form").addEventListener("submit", async e=>{
   if(name.length<2){ err.textContent="Escreva seu nome para jogar."; $("fName").focus(); return; }
   if(phone.length<10 || phone.length>11){ err.textContent="Digite seu WhatsApp com DDD, por exemplo (84) 90000-0000."; $("fPhone").focus(); return; }
   err.textContent="";
+  goFull();
   initAudio();
   btn.disabled = true; btn.textContent = "Entrando...";
   try{
@@ -611,32 +670,33 @@ $("form").addEventListener("submit", async e=>{
     play = { id:started.playId, token:started.token, name };
   }catch(ex){ err.textContent = ex.message; btn.disabled = false; btn.textContent = "Jogar"; return; }
   btn.disabled = false; btn.textContent = "Jogar";
-  session = { player:{ name, phone }, cleared:[] };
-  show("game");
-  startGame(session.player, Math.max(0, nextLevel(-1)));
+  session = { player:{ name, phone }, won:false };
+  chooseLevel();
 });
 $("snd").addEventListener("click", ()=>{ soundOn=!soundOn; $("snd").textContent = soundOn?"🔊":"🔇"; if(soundOn) initAudio(); });
 
 function report(tried, final){
-  const cleared = session.cleared.length ? Math.max(...session.cleared)+1 : 0;
+  const cleared = session.won ? tried : 0;
   return call("/plays/"+play.id+"/result", { token:play.token, cleared, tried, final });
 }
 function finishLevel(){
   const li = G.li, won = villainsLeft()===0;
-  if(won) session.cleared.push(li);
-  const nx = won ? nextLevel(li) : -1;
-  if(nx < 0){ finishGame({ won, hits:G.hits, total:G.total, li }); return; }
-  report(li+1, false).catch(()=>{});
-  sfx.win();
+  session.won = won;
+  finishGame({ won, hits:G.hits, total:G.total, li });
+}
+/* depois do cadastro: a cliente escolhe o nível pelo prêmio que quer */
+function chooseLevel(){
   const card = $("resCard"); card.replaceChildren();
-  const np = cfg.levels[nx];
-  card.append(
-    h("h2",{text:"Nível "+(li+1)+" vencido!"}),
-    h("div",{class:"small",text:"Você passou do nível "+LVL[li]+". Quer um prêmio melhor?"}),
-    h("div",{class:"ticket"}, h("div",{class:"small",style:"color:#3A2219",text:"Próximo: nível "+(nx+1)+" · "+LVL[nx]}),
-      np.prize ? h("div",{class:"big",text:np.prize}) : null,
-      h("div",{class:"small",style:"color:#3A2219",text:np.shots+(np.shots>1?" tiros":" tiro")+(np.aim==="nenhuma"?", sem mira":np.aim==="curta"?", mira curta":"")})),
-    h("button",{class:"btn",text:"Continuar",onclick:()=>{ show("game"); startGame(session.player, nx); }}));
+  card.append(h("h2",{text:"Qual prêmio você quer?"}),
+    h("div",{class:"small",text:"Escolha um nível. Quanto melhor o prêmio, mais difícil. Você joga uma vez só."}));
+  cfg.levels.forEach((l,i)=>{
+    if(!l.on) return;
+    const info = l.shots+(l.shots>1?" tiros":" tiro")+(l.aim==="nenhuma"?" · sem mira":l.aim==="curta"?" · mira curta":"");
+    card.append(h("button",{class:"lvl"+(l.out?" out":""), disabled:l.out?"":null, onclick:()=>{ goFull(); show("game"); startGame(session.player, i); }},
+      h("span",{class:"lvl-n",text:"Nível "+(i+1)+" · "+LVL[i]}),
+      h("span",{class:"lvl-p",text:l.out ? "Esgotado" : (l.prize || "Prêmio surpresa")}),
+      h("span",{class:"lvl-i",text:info})));
+  });
   show("result");
 }
 /* fim da partida: o prêmio (e o código) vem do servidor */
@@ -688,13 +748,12 @@ function askGift(end, res){
 function showPrize(end, res){
   const card = $("resCard"); card.replaceChildren();
   const first = play.name.split(" ")[0];
-  const lv = session.cleared.length ? Math.max(...session.cleared)+1 : 0;
   const prize = res.prize, gift = res.gift;
   if(prize){
     if(!gift) sfx.win();
     card.append(
       h("h2",{text: end.won ? "Mandou bem, "+first+"!" : "Boa, "+first+"!"}),
-      h("div",{class:"small",text:(lv>0 ? (end.won?"Você venceu todos os níveis":"Você passou até o nível "+lv+" · "+LVL[lv-1]) : "Você jogou")+" e ganhou:"}),
+      h("div",{class:"small",text:(end.won ? "Você venceu o nível "+LVL[end.li] : "Você jogou")+" e ganhou:"}),
       h("div",{class:"ticket"}, h("div",{class:"big",text:prize.name}), prize.desc?h("div",{class:"small",style:"color:#3A2219",text:prize.desc}):null, h("div",{class:"code",text:prize.code})),
       h("div",{class:"small",text:"Mostre esta tela no caixa da "+cfg.storeName+". Válido até "+fmtDay(new Date(prize.validUntil).getTime())+"."})
     );
