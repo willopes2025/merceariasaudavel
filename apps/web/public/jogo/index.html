@@ -33,6 +33,13 @@ button{cursor:pointer}
 :focus-visible{outline:3px solid var(--laranja);outline-offset:2px}
 .screen{position:absolute;inset:0;display:none}
 .screen.on{display:flex}
+/* Aviso para virar o celular (aparece em pé, por cima da fase desenhada deitada). */
+#turn{display:none;position:fixed;inset:0;z-index:60;background:rgba(33,71,37,.94);color:var(--creme);align-items:center;justify-content:center;flex-direction:column;gap:18px;text-align:center;padding:28px}
+#turn.on{display:flex}
+#turn .ph{width:58px;height:100px;border:5px solid var(--creme);border-radius:13px;animation:turn 1.8s ease-in-out infinite}
+#turn b{font-family:var(--display);font-weight:900;font-size:27px;line-height:1.1;text-wrap:balance}
+#turn span{font-size:15px;opacity:.9;max-width:280px}
+@keyframes turn{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
 /* Celular em pé na hora da fase (iPhone não deixa o site girar a tela): a fase é desenhada deitada. */
 body.rot #game{position:fixed;inset:auto;top:0;left:var(--vw,100vw);width:var(--vh,100dvh);height:var(--vw,100dvw);transform-origin:0 0;transform:rotate(90deg)}
 .dots{background-color:var(--creme);background-image:radial-gradient(rgba(58,34,25,.07) 1.2px,transparent 1.3px);background-size:14px 14px}
@@ -97,6 +104,12 @@ a.btn{text-decoration:none;display:block}
 </style>
 </head>
 <body>
+<div id="turn" role="alert">
+  <div class="ph"></div>
+  <b>Vire o celular de lado</b>
+  <span>O jogo é com o celular deitado. Vire e toque em continuar.</span>
+  <button class="btn alt" id="turnOk" type="button">Já virei, continuar</button>
+</div>
 
 <!-- INÍCIO -->
 <section id="start" class="screen on dots">
@@ -662,10 +675,14 @@ function goFull(turn){
     if(r && r.then) r.then(lock).catch(()=>{}); else lock();
   }catch(_){}
 }
-let rot = false;
+let rot = false, turnT = 0;
+/* Celular em pé e o navegador não girou a tela (iPhone): pede para virar. Espera um instante, porque o Android gira sozinho. */
+function askTurn(){ clearTimeout(turnT); turnT = setTimeout(()=>{ if(rot && G) $("turn").classList.add("on"); }, 500); }
+$("turnOk").addEventListener("click", ()=>$("turn").classList.remove("on"));
 function setRot(){
   rot = document.body.classList.contains("playing") && matchMedia("(orientation:portrait) and (pointer:coarse)").matches;
   document.body.classList.toggle("rot", rot);
+  if(!rot) $("turn").classList.remove("on");
   $("tip").textContent = rot ? "Vire o celular de lado · puxe para trás e solte" : "Puxe para trás e solte";
 }
 function show(id){
@@ -737,7 +754,7 @@ function chooseLevel(){
   cfg.levels.forEach((l,i)=>{
     if(!l.on) return;
     const info = l.shots+(l.shots>1?" tiros":" tiro")+(l.aim==="nenhuma"?" · sem mira":l.aim==="curta"?" · mira curta":"");
-    card.append(h("button",{class:"lvl"+(l.out?" out":""), disabled:l.out?"":null, onclick:()=>{ goFull(true); initAudio(); show("game"); startGame(session.player, i); }},
+    card.append(h("button",{class:"lvl"+(l.out?" out":""), disabled:l.out?"":null, onclick:()=>{ goFull(true); initAudio(); show("game"); startGame(session.player, i); askTurn(); }},
       h("span",{class:"lvl-n",text:"Nível "+(i+1)+" · "+LVL[i]}),
       h("span",{class:"lvl-p",text:l.out ? "Esgotado" : (l.prize || "Prêmio surpresa")}),
       h("span",{class:"lvl-i",text:info})));
