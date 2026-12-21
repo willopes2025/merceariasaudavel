@@ -5,6 +5,7 @@ import { DEAL_FIELDS, formatMoney, type BroadcastPreview, type CrmSummary, type 
 import { api, can } from '../../lib/api';
 import { Drawer, Empty, ErrorBox, Field, Loading, PageHeader } from '../../components/ui';
 import { Disparos } from '../broadcast/BroadcastScreen';
+import { corpoDoAnexo, MensagemComAnexo, Modelos, type Anexo } from '../broadcast/Modelos';
 import { Atendimento, Configurar as ConfigurarIa, type Status } from '../whatsapp/WhatsappScreen';
 import { Etapas, Gatilhos } from './FunnelSettings';
 import { Avatar, fone, tempo, useFunis } from './deal';
@@ -16,6 +17,7 @@ const ABAS = [
   ['gatilhos', 'Gatilhos'],
   ['disparos', 'Disparos'],
   ['lote', 'Envios em lote'],
+  ['modelos', 'Modelos'],
   ['configurar', 'Configurar'],
 ] as const;
 type Aba = (typeof ABAS)[number][0];
@@ -33,7 +35,7 @@ export function FunnelScreen() {
     if (funil) localStorage.setItem('mercearia.funil', funil.id);
   }, [funil?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const r = resumo.data;
-  const visiveis = ABAS.filter(([k]) => (k === 'disparos' || k === 'lote' ? can('campaign.manage') : k === 'configurar' || k === 'gatilhos' ? can('settings.manage') : true));
+  const visiveis = ABAS.filter(([k]) => (k === 'disparos' || k === 'lote' || k === 'modelos' ? can('campaign.manage') : k === 'configurar' || k === 'gatilhos' ? can('settings.manage') : true));
 
   const pills = (
     <div className="flex flex-wrap gap-2">
@@ -75,6 +77,8 @@ export function FunnelScreen() {
         <div className="max-w-6xl"><p className="mb-3 text-sm text-ink-soft">Mensagem de WhatsApp para um grupo de clientes (membros, sumidos, aniversariantes…) e quanto voltou em venda.</p><Disparos /></div>
       ) : aba === 'lote' ? (
         <EnvioLote funis={funis.data ?? []} />
+      ) : aba === 'modelos' ? (
+        <Modelos />
       ) : (
         <ConfigurarAba funis={funis.data ?? []} />
       )}
@@ -287,11 +291,12 @@ function EnvioLote({ funis }: { funis: FunnelRow[] }) {
   const [etapas, setEtapas] = useState<string[]>([]);
   const [nome, setNome] = useState('');
   const [msg, setMsg] = useState('Oi, {nome}! ');
+  const [anexo, setAnexo] = useState<Anexo>(null);
   const [ok, setOk] = useState<string | null>(null);
   const segment = { kind: 'funil' as const, days: 60, funnelId: funilId, stageIds: etapas };
   const previa = useQuery({ queryKey: ['lote-previa', funilId, etapas], queryFn: () => api<BroadcastPreview>('/broadcasts/preview', { method: 'POST', json: segment }), enabled: !!funilId });
   const enviar = useMutation({
-    mutationFn: () => api<{ id: string; total: number }>('/broadcasts', { method: 'POST', json: { name: nome || `Lote · ${funil?.name}`, message: msg, segment } }),
+    mutationFn: () => api<{ id: string; total: number }>('/broadcasts', { method: 'POST', json: { name: nome || `Lote · ${funil?.name}`, message: msg, segment, ...corpoDoAnexo(anexo) } }),
     onSuccess: (r) => { setOk(`Envio começou para ${r.total} pessoa(s). Acompanhe na aba Disparos.`); void qc.invalidateQueries({ queryKey: ['disparos'] }); },
   });
   return (
@@ -314,13 +319,13 @@ function EnvioLote({ funis }: { funis: FunnelRow[] }) {
         </fieldset>
       )}
       <Field label="Nome do envio (para achar depois)"><input className="input" value={nome} onChange={(e) => setNome(e.target.value)} placeholder={`Lote · ${funil?.name ?? ''}`} /></Field>
-      <Field label="Mensagem" hint="{nome} vira o primeiro nome e {cashback} o saldo de cashback da cliente."><textarea className="input" rows={5} value={msg} onChange={(e) => setMsg(e.target.value)} /></Field>
+      <MensagemComAnexo msg={msg} setMsg={setMsg} anexo={anexo} setAnexo={setAnexo} hint="{nome} vira o primeiro nome e {cashback} o saldo de cashback da cliente." />
       <div className="rounded-lg bg-slate-50 p-3">
         {previa.isLoading ? 'Contando…' : previa.data ? <><b>{previa.data.count}</b> pessoa(s) recebem.{previa.data.sample.length ? ` Ex.: ${previa.data.sample.map((s) => s.name).join(', ')}.` : ''}</> : null}
       </div>
       <ErrorBox error={previa.error ?? enviar.error} />
       {ok && <p className="text-emerald-700">{ok}</p>}
-      <button className="btn-primary" disabled={!previa.data?.count || msg.trim().length < 5 || enviar.isPending} onClick={() => { if (confirm(`Enviar para ${previa.data?.count} pessoa(s)?`)) enviar.mutate(); }}>Enviar</button>
+      <button className="btn-primary" disabled={!previa.data?.count || (!anexo && msg.trim().length < 5) || enviar.isPending} onClick={() => { if (confirm(`Enviar para ${previa.data?.count} pessoa(s)?`)) enviar.mutate(); }}>Enviar</button>
     </div>
   );
 }

@@ -131,6 +131,23 @@ export function evolutionProvider(c: EvoConfig): WaProvider {
         return { ok: false, reason: (e as Error).message.slice(0, 200), retry: !st || st >= 500 || st === 429 };
       }
     },
+    async sendMedia(phone, media, caption): Promise<SendResult> {
+      const number = phone.replace(/\D/g, '');
+      const b64 = media.data.toString('base64');
+      try {
+        const r =
+          media.kind === 'audio'
+            ? await evoChamar<{ key?: { id?: string } }>(c, `message/sendWhatsAppAudio/${i}`, { method: 'POST', body: JSON.stringify({ number, audio: b64 }) })
+            : await evoChamar<{ key?: { id?: string } }>(c, `message/sendMedia/${i}`, {
+                method: 'POST',
+                body: JSON.stringify({ number, mediatype: media.kind === 'imagem' ? 'image' : media.kind === 'video' ? 'video' : 'document', mimetype: media.mime, caption, media: b64, fileName: media.name }),
+              });
+        return { ok: true, externalId: r.key?.id ?? null };
+      } catch (e) {
+        const st = (e as ErroEvolution).status;
+        return { ok: false, reason: (e as Error).message.slice(0, 200), retry: !st || st >= 500 || st === 429 };
+      }
+    },
     parse: (body) => ({ messages: evoLer(body), statuses: [] }),
   };
 }

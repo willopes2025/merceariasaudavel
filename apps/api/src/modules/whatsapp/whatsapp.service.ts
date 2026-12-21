@@ -198,7 +198,7 @@ export class WhatsappService implements OnModuleInit {
     const conv = await this.conversaPara(tenantId, phone, null);
     const agora = new Date();
     await this.prisma.waMessage.create({
-      data: { tenantId, conversationId: conv.id, direction: 'out', author: meta.author ?? 'sistema', userId: meta.userId ?? currentContext()?.userId ?? null, text, externalId: r.ok ? (r.externalId ?? null) : null, status: r.ok ? 'enviada' : 'falhou', error: r.ok ? null : r.reason },
+      data: { tenantId, conversationId: conv.id, direction: 'out', author: meta.author ?? 'sistema', userId: meta.userId ?? currentContext()?.userId ?? null, text, media: meta.media ?? null, externalId: r.ok ? (r.externalId ?? null) : null, status: r.ok ? 'enviada' : 'falhou', error: r.ok ? null : r.reason },
     }).catch((e) => {
       if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')) throw e;
     });

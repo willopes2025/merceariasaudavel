@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { cfg, onIntegrationsChange } from '../../common/config/integrations';
 import { evoConfig, evolutionProvider } from './evolution';
-import { metaProvider, testeProvider, webhookProvider, zapiProvider, type SendResult, type WaProvider } from './whatsapp.provider';
+import { metaProvider, testeProvider, webhookProvider, zapiProvider, type MidiaEnvio, type SendResult, type WaProvider } from './whatsapp.provider';
 
 export type { SendResult } from './whatsapp.provider';
 
@@ -10,6 +10,8 @@ export interface SendMeta {
   tenantId?: string;
   author?: 'equipe' | 'ia' | 'sistema';
   userId?: string | null;
+  /** Anexo enviado (para a conversa mostrar o botão de ver/ouvir). */
+  media?: string | null;
 }
 
 /**
@@ -55,6 +57,28 @@ export class WhatsappSender {
     if (!r.ok) this.logger.warn(`falha no envio: ${r.reason}`);
     await this.onSent?.(phone, message, r, meta).catch((e) => this.logger.warn(`não anotou na conversa: ${(e as Error).message}`));
     return r;
+  }
+
+  /** O canal manda anexo (foto, vídeo, áudio, documento)? */
+  get media(): boolean {
+    return !!this.provider?.sendMedia;
+  }
+
+  /**
+   * Manda um anexo. Foto, vídeo e documento levam o texto como legenda; áudio vai como mensagem de voz
+   * e o texto (se houver) segue logo depois, numa mensagem separada.
+   */
+  async sendMedia(phone: string, media: MidiaEnvio, message: string, meta: SendMeta = {}): Promise<SendResult> {
+    if (!this.provider) return { ok: false, reason: 'WhatsApp ainda não conectado à Mercearia.', retry: false };
+    if (!this.provider.sendMedia) return { ok: false, reason: 'Este provedor de WhatsApp não manda anexos. Use o WhatsApp por QR Code (Evolution).', retry: false };
+    const audio = media.kind === 'audio';
+    const r = await this.provider.sendMedia(phone, media, audio ? '' : message);
+    if (!r.ok) this.logger.warn(`falha no envio do anexo: ${r.reason}`);
+    const rotulo = { imagem: '📷 Foto', video: '🎬 Vídeo', audio: '🎤 Áudio', documento: `📄 ${media.name}` }[media.kind];
+    await this.onSent?.(phone, !audio && message ? `${rotulo}\n${message}` : rotulo, r, { ...meta, media: media.kind }).catch((e) => this.logger.warn(`não anotou na conversa: ${(e as Error).message}`));
+    if (!r.ok || !audio || !message.trim()) return r;
+    await new Promise((ok) => setTimeout(ok, 1200));
+    return this.sendText(phone, message, meta);
   }
 }
 

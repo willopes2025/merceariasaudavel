@@ -1,7 +1,25 @@
 {
-  "atualizadoEm": "2026-12-13T17:30:00-03:00",
+  "atualizadoEm": "2026-12-21T13:00:00-03:00",
   "sistema": "mercearia.wideic.com",
   "entregas": [
+    {
+      "data": "2026-12-21",
+      "titulo": "Modelos de mensagem e anexos nos envios",
+      "itens": [
+        {
+          "area": "WhatsApp e CRM",
+          "texto": "Nova aba Modelos (em CRM e em Disparos e anúncios): mensagens prontas com texto e, se quiser, uma foto, vídeo, áudio ou documento de até 16 MB. Dá para criar, editar, trocar o anexo e apagar."
+        },
+        {
+          "area": "WhatsApp e CRM",
+          "texto": "Disparos e Envios em lote agora têm \"Usar um modelo\" (preenche o texto e o anexo) e o botão \"Anexar foto, vídeo, áudio ou documento\". Foto, vídeo e documento levam o texto como legenda; o áudio chega como mensagem de voz e o texto vai logo depois."
+        },
+        {
+          "area": "WhatsApp e CRM",
+          "texto": "Envios em lote para o funil de Parceiros (nutris e personais) passam a encontrar o celular no cadastro do parceiro quando o card não tem telefone. Antes aparecia \"0 pessoa(s) recebem\"."
+        }
+      ]
+    },
     {
       "data": "2026-12-13",
       "titulo": "Jogo do estilingue",

@@ -182,12 +182,46 @@ export const broadcastSegmentSchema = z.object({
 });
 export type BroadcastSegment = z.infer<typeof broadcastSegmentSchema>;
 
-export const broadcastSchema = z.object({
-  name: z.string().trim().min(2, 'Dê um nome ao disparo').max(80),
-  /** Aceita {nome} (primeiro nome) e {cashback} (saldo). */
-  message: z.string().trim().min(5, 'Escreva a mensagem').max(1500),
-  segment: broadcastSegmentSchema,
+/** Anexo de mensagem (foto, vídeo, áudio ou documento), em base64. Até 16 MB. */
+export const WA_MEDIA_KINDS = { imagem: 'Foto', video: 'Vídeo', audio: 'Áudio', documento: 'Documento' } as const;
+export type WaMediaKind = keyof typeof WA_MEDIA_KINDS;
+export const WA_MEDIA_MAX = 16 * 1024 * 1024;
+export const waMediaSchema = z.object({
+  kind: z.enum(['imagem', 'video', 'audio', 'documento']),
+  name: z.string().trim().min(1).max(160),
+  mime: z.string().trim().min(3).max(120),
+  /** Conteúdo em base64 (sem o prefixo data:). */
+  data: z.string().min(4).max(Math.ceil((WA_MEDIA_MAX * 4) / 3) + 8),
 });
+export type WaMediaInput = z.infer<typeof waMediaSchema>;
+
+/** Modelo de mensagem: texto (com {nome} e {cashback}) e, se quiser, um anexo. */
+export const waTemplateSchema = z.object({
+  name: z.string().trim().min(2, 'Dê um nome ao modelo').max(80),
+  text: z.string().trim().max(1500).default(''),
+  /** Novo anexo; null tira o anexo; ausente mantém o que já tinha. */
+  media: waMediaSchema.nullish(),
+});
+export type WaTemplateInput = z.infer<typeof waTemplateSchema>;
+export interface WaTemplate {
+  id: string;
+  name: string;
+  text: string;
+  media: { kind: WaMediaKind; name: string; mime: string; size: number } | null;
+  updatedAt: string;
+}
+
+export const broadcastSchema = z
+  .object({
+    name: z.string().trim().min(2, 'Dê um nome ao disparo').max(80),
+    /** Aceita {nome} (primeiro nome) e {cashback} (saldo). Com anexo pode ficar vazio (vai só o anexo). */
+    message: z.string().trim().max(1500).default(''),
+    segment: broadcastSegmentSchema,
+    /** Modelo usado: se não vier anexo próprio, vai o anexo do modelo. */
+    templateId: z.string().uuid().nullish(),
+    media: waMediaSchema.nullish(),
+  })
+  .refine((d) => d.message.length >= 5 || !!d.media || !!d.templateId, { message: 'Escreva a mensagem ou anexe um arquivo', path: ['message'] });
 export type BroadcastInput = z.infer<typeof broadcastSchema>;
 
 export interface Broadcast {
@@ -201,6 +235,8 @@ export interface Broadcast {
   failed: number;
   createdAt: string;
   finishedAt: string | null;
+  /** Anexo que foi junto. */
+  media: { kind: WaMediaKind; name: string } | null;
   /** Vendas para quem recebeu, nos 7 dias depois do envio. */
   salesAfter: number;
   revenueAfter: number;

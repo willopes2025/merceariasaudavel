@@ -1825,9 +1825,33 @@ model Broadcast {
   createdAt   DateTime  @default(now()) @map("created_at")
   startedAt   DateTime? @map("started_at")
   finishedAt  DateTime? @map("finished_at")
+  /// Anexo que vai junto: imagem | video | audio | documento
+  mediaKind   String?   @map("media_kind")
+  mediaName   String?   @map("media_name")
+  mediaMime   String?   @map("media_mime")
+  mediaData   Bytes?    @map("media_data")
 
   @@index([tenantId, createdAt])
   @@map("broadcast")
+}
+
+/// Modelo de mensagem para disparos, envios em lote e conversas (texto + anexo opcional).
+model WaTemplate {
+  id        String   @id @default(uuid())
+  tenantId  String   @map("tenant_id")
+  name      String
+  text      String   @default("")
+  /// imagem | video | audio | documento
+  mediaKind String?  @map("media_kind")
+  mediaName String?  @map("media_name")
+  mediaMime String?  @map("media_mime")
+  mediaData Bytes?   @map("media_data")
+  mediaSize Int?     @map("media_size")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([tenantId, name])
+  @@map("wa_template")
 }
 
 model BroadcastRecipient {

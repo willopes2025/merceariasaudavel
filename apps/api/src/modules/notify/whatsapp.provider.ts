@@ -27,6 +27,13 @@ export interface StatusUpdate {
   error: string | null;
 }
 
+export interface MidiaEnvio {
+  kind: 'imagem' | 'video' | 'audio' | 'documento';
+  name: string;
+  mime: string;
+  data: Buffer;
+}
+
 export type ProviderKind = 'zapi' | 'meta' | 'evolution' | 'webhook' | 'teste';
 
 export interface WaProvider {
@@ -37,6 +44,8 @@ export interface WaProvider {
   janela24h: boolean;
   sendText(phone: string, text: string): Promise<SendResult>;
   sendTemplate?(phone: string, name: string, language: string, params: string[]): Promise<SendResult>;
+  /** Foto, vídeo ou documento (com legenda) e áudio (como mensagem de voz). */
+  sendMedia?(phone: string, media: MidiaEnvio, caption: string): Promise<SendResult>;
   parse(body: unknown): { messages: Inbound[]; statuses: StatusUpdate[] };
 }
 
@@ -194,6 +203,10 @@ export function testeProvider(): WaProvider & { enviadas: Array<{ phone: string;
     },
     sendTemplate: async (phone, name, _lang, params) => {
       enviadas.push({ phone: digits(phone), text: `[modelo ${name}] ${params.join(' | ')}` });
+      return { ok: true, externalId: `teste-${Date.now()}-${++n}` };
+    },
+    sendMedia: async (phone, media, caption) => {
+      enviadas.push({ phone: digits(phone), text: `[${media.kind} ${media.name}] ${caption}`.trim() });
       return { ok: true, externalId: `teste-${Date.now()}-${++n}` };
     },
     parse: parseSimples,

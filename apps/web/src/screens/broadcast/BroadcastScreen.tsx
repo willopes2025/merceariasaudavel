@@ -4,20 +4,21 @@ import { BROADCAST_SEGMENTS, formatMoney, todayBR, type AdsReport, type Broadcas
 import { api, fetchFeatures } from '../../lib/api';
 import { Drawer, Empty, ErrorBox, Field, Loading, PageHeader } from '../../components/ui';
 import { formatDateTime } from '../../components/format';
+import { corpoDoAnexo, MensagemComAnexo, Modelos, type Anexo } from './Modelos';
 
 const COR: Record<Broadcast['status'], string> = { rascunho: 'bg-slate-100 text-slate-600', enviando: 'bg-amber-100 text-amber-800', concluido: 'bg-emerald-100 text-emerald-800', cancelado: 'bg-red-100 text-red-700' };
 const COM_DIAS: BroadcastSegmentKind[] = ['sumidos', 'recentes'];
 
 /** Disparos de WhatsApp para grupos de clientes e o resultado dos anúncios (de onde vieram cadastros e pedidos). */
 export function BroadcastScreen() {
-  const [aba, setAba] = useState<'disparos' | 'anuncios'>('disparos');
+  const [aba, setAba] = useState<'disparos' | 'modelos' | 'anuncios'>('disparos');
   return (
     <div className="max-w-6xl space-y-4">
       <PageHeader title="Disparos e anúncios" subtitle="Mande uma mensagem de WhatsApp para um grupo de clientes e veja quanto voltou em venda. Na outra aba, de qual anúncio vieram os cadastros e pedidos do app." />
       <div className="flex gap-2">
-        {(['disparos', 'anuncios'] as const).map((a) => <button key={a} className={`rounded-full px-4 py-1.5 text-sm ${aba === a ? 'bg-brand text-white' : 'bg-white text-ink ring-1 ring-slate-300'}`} onClick={() => setAba(a)}>{a === 'disparos' ? 'Disparos' : 'Anúncios (origem)'}</button>)}
+        {(['disparos', 'modelos', 'anuncios'] as const).map((a) => <button key={a} className={`rounded-full px-4 py-1.5 text-sm ${aba === a ? 'bg-brand text-white' : 'bg-white text-ink ring-1 ring-slate-300'}`} onClick={() => setAba(a)}>{a === 'disparos' ? 'Disparos' : a === 'modelos' ? 'Modelos' : 'Anúncios (origem)'}</button>)}
       </div>
-      {aba === 'disparos' ? <Disparos /> : <Anuncios />}
+      {aba === 'disparos' ? <Disparos /> : aba === 'modelos' ? <Modelos /> : <Anuncios />}
     </div>
   );
 }
@@ -42,7 +43,7 @@ export function Disparos() {
               {q.data.map((b) => (
                 <tr key={b.id}>
                   <td><button className="text-left font-medium text-brand hover:underline" onClick={() => setVer(b)}>{b.name}</button><div className="text-xs text-ink-soft">{formatDateTime(b.createdAt)}</div></td>
-                  <td className="text-sm">{BROADCAST_SEGMENTS[b.segment.kind]}{COM_DIAS.includes(b.segment.kind) ? ` (${b.segment.days} dias)` : ''}</td>
+                  <td className="text-sm">{b.media && <span title={b.media.name}>📎 </span>}{BROADCAST_SEGMENTS[b.segment.kind]}{COM_DIAS.includes(b.segment.kind) ? ` (${b.segment.days} dias)` : ''}</td>
                   <td><span className={`rounded-full px-2 py-0.5 text-xs ${COR[b.status]}`}>{b.status === 'concluido' ? 'concluído' : b.status}</span></td>
                   <td className="text-right tabular-nums">{b.sent} / {b.total}</td>
                   <td className="text-right tabular-nums">{b.failed || '—'}</td>
@@ -64,13 +65,14 @@ export function Disparos() {
 function Novo({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const [nome, setNome] = useState('');
   const [msg, setMsg] = useState('Oi, {nome}! ');
+  const [anexo, setAnexo] = useState<Anexo>(null);
   const [grupo, setGrupo] = useState<BroadcastSegmentKind>('membros');
   const [dias, setDias] = useState('60');
   const [categoria, setCategoria] = useState('');
   const categorias = useQuery({ queryKey: ['categorias'], queryFn: () => api<Category[]>('/categories') });
   const segment = { kind: grupo, days: Number(dias) || 60, categoryId: categoria || null };
   const previa = useQuery({ queryKey: ['disparo-previa', grupo, dias, categoria], queryFn: () => api<BroadcastPreview>('/broadcasts/preview', { method: 'POST', json: segment }) });
-  const enviar = useMutation({ mutationFn: () => api('/broadcasts', { method: 'POST', json: { name: nome, message: msg, segment } }), onSuccess: onDone });
+  const enviar = useMutation({ mutationFn: () => api('/broadcasts', { method: 'POST', json: { name: nome, message: msg, segment, ...corpoDoAnexo(anexo) } }), onSuccess: onDone });
   const exemplo = msg.replace(/\{nome\}/gi, (previa.data?.sample[0]?.name ?? 'Maria').split(' ')[0]!).replace(/\{cashback\}/gi, 'R$ 12,50');
   return (
     <Drawer title="Novo disparo" onClose={onClose} wide>
@@ -84,10 +86,10 @@ function Novo({ onClose, onDone }: { onClose: () => void; onDone: () => void }) 
         <div className="rounded-lg bg-cream/60 p-3 text-sm">
           {previa.isLoading ? 'Contando…' : previa.data ? <><b>{previa.data.count > 2000 ? 'Mais de 2.000' : previa.data.count}</b> pessoas vão receber{previa.data.sample.length ? `: ${previa.data.sample.map((s) => s.name.split(' ')[0]).join(', ')}${previa.data.count > previa.data.sample.length ? '…' : ''}` : '.'}</> : null}
         </div>
-        <Field label="Mensagem" hint="Use {nome} para o primeiro nome e {cashback} para o saldo de cashback."><textarea className="input h-36" value={msg} onChange={(e) => setMsg(e.target.value)} maxLength={1500} /></Field>
-        <div className="rounded-lg bg-emerald-50 p-3 text-sm whitespace-pre-wrap"><div className="mb-1 text-xs text-ink-soft">Como chega:</div>{exemplo}</div>
+        <MensagemComAnexo msg={msg} setMsg={setMsg} anexo={anexo} setAnexo={setAnexo} hint="Use {nome} para o primeiro nome e {cashback} para o saldo de cashback." />
+        <div className="rounded-lg bg-emerald-50 p-3 text-sm whitespace-pre-wrap"><div className="mb-1 text-xs text-ink-soft">Como chega:</div>{anexo && <div className="mb-1">📎 {anexo.de === 'modelo' ? anexo.name : anexo.media.name}</div>}{exemplo}</div>
         <ErrorBox error={previa.error ?? enviar.error} />
-        <button className="btn-primary w-full" disabled={enviar.isPending || !previa.data?.count} onClick={() => window.confirm(`Enviar agora para ${previa.data!.count} pessoas?`) && enviar.mutate()}>Enviar agora</button>
+        <button className="btn-primary w-full" disabled={enviar.isPending || !previa.data?.count || (!anexo && msg.trim().length < 5)} onClick={() => window.confirm(`Enviar agora para ${previa.data!.count} pessoas?`) && enviar.mutate()}>Enviar agora</button>
       </div>
     </Drawer>
   );
@@ -98,7 +100,7 @@ function Detalhe({ disparo, onClose }: { disparo: Broadcast; onClose: () => void
   return (
     <Drawer title={disparo.name} onClose={onClose} wide>
       <div className="space-y-3">
-        <div className="rounded-lg bg-cream/60 p-3 text-sm whitespace-pre-wrap">{disparo.message}</div>
+        <div className="rounded-lg bg-cream/60 p-3 text-sm whitespace-pre-wrap">{disparo.media && <div className="mb-1">📎 {disparo.media.name}</div>}{disparo.message}</div>
         <ErrorBox error={q.error} />
         {q.isLoading ? <Loading /> : (
           <table className="table text-sm">

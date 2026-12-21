@@ -7,6 +7,7 @@ import { ConflictError, DomainError, NotFoundError } from '../../common/errors/d
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { runWithContextScope, setContext, type RequestContext } from '../../common/tenancy/request-context';
 import { WhatsappSender } from '../notify/whatsapp.sender';
+import { lerAnexo, TemplatesService } from './templates';
 
 const num = (v: Prisma.Decimal | number | null | undefined) => Number(v ?? 0);
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -41,6 +42,7 @@ export class BroadcastService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly sender: WhatsappSender,
+    private readonly modelos: TemplatesService,
   ) {}
 
   private async alvos(tenantId: string, seg: BroadcastSegment): Promise<Alvo[]> {
@@ -49,11 +51,17 @@ export class BroadcastService {
       if (!seg.funnelId) return [];
       const etapas = seg.stageIds.length ? Prisma.sql`AND d.stage_id IN (${Prisma.join(seg.stageIds)})` : Prisma.empty;
       return this.prisma.$queryRaw<Alvo[]>`
-        SELECT DISTINCT ON (d.phone) d.customer_id AS id, COALESCE(c.name, d.title) AS name, d.phone, COALESCE(c.cashback_balance, 0) AS cashback
-          FROM deal d LEFT JOIN customer c ON c.id = d.customer_id
-         WHERE d.tenant_id = ${tenantId} AND d.funnel_id = ${seg.funnelId} AND d.status = 'aberto' ${etapas}
-           AND d.phone IS NOT NULL AND length(d.phone) >= 12 AND (c.id IS NULL OR (c.active AND c.allow_whatsapp))
-         ORDER BY d.phone, d.updated_at DESC LIMIT ${LIMITE + 1}`;
+        SELECT DISTINCT ON (x.phone) x.id, x.name, x.phone, x.cashback FROM (
+          SELECT d.customer_id AS id, COALESCE(c.name, p.name, d.title) AS name, d.updated_at,
+                 CASE WHEN length(regexp_replace(COALESCE(NULLIF(d.phone, ''), c.phone, p.phone), '[^0-9]', '', 'g')) IN (10, 11)
+                      THEN '55' || regexp_replace(COALESCE(NULLIF(d.phone, ''), c.phone, p.phone), '[^0-9]', '', 'g')
+                      ELSE regexp_replace(COALESCE(NULLIF(d.phone, ''), c.phone, p.phone), '[^0-9]', '', 'g') END AS phone,
+                 COALESCE(c.cashback_balance, 0) AS cashback
+            FROM deal d LEFT JOIN customer c ON c.id = d.customer_id LEFT JOIN partner p ON p.id = d.partner_id
+           WHERE d.tenant_id = ${tenantId} AND d.funnel_id = ${seg.funnelId} AND d.status = 'aberto' ${etapas}
+             AND (c.id IS NULL OR (c.active AND c.allow_whatsapp))
+        ) x WHERE x.phone IS NOT NULL AND length(x.phone) >= 12
+         ORDER BY x.phone, x.updated_at DESC LIMIT ${LIMITE + 1}`;
     }
     const dias = seg.days;
     const filtro = {
@@ -81,7 +89,7 @@ export class BroadcastService {
   }
 
   async list(ctx: RequestContext): Promise<Broadcast[]> {
-    const rows = await this.prisma.broadcast.findMany({ where: { tenantId: ctx.tenantId }, orderBy: { createdAt: 'desc' }, take: 100 });
+    const rows = await this.prisma.broadcast.findMany({ where: { tenantId: ctx.tenantId }, orderBy: { createdAt: 'desc' }, take: 100, omit: { mediaData: true } });
     // Resultado: compras de quem recebeu, nos 7 dias depois do envio.
     const depois = await this.prisma.$queryRaw<Array<{ id: string; n: bigint; v: Prisma.Decimal | null }>>`
       SELECT r.broadcast_id AS id, COUNT(DISTINCT s.id) AS n, SUM(s.total + s.cashback_used) AS v
@@ -100,6 +108,7 @@ export class BroadcastService {
       failed: b.failed,
       createdAt: b.createdAt.toISOString(),
       finishedAt: b.finishedAt?.toISOString() ?? null,
+      media: b.mediaKind ? { kind: b.mediaKind as 'imagem', name: b.mediaName ?? 'arquivo' } : null,
       salesAfter: Number(res.get(b.id)?.n ?? 0),
       revenueAfter: Math.round(num(res.get(b.id)?.v) * 100) / 100,
     }));
@@ -117,9 +126,20 @@ export class BroadcastService {
     const alvos = await this.alvos(ctx.tenantId, d.segment);
     if (!alvos.length) throw new DomainError('BROADCAST_EMPTY', 'Ninguém se encaixa nesse grupo.');
     if (alvos.length > LIMITE) throw new DomainError('BROADCAST_TOO_BIG', `O grupo passa de ${LIMITE} pessoas. Aperte o filtro e divida em mais de um disparo.`);
-    const b = await this.prisma.broadcast.create({ data: { tenantId: ctx.tenantId, name: d.name, message: d.message, segment: d.segment, status: 'enviando', total: alvos.length, createdById: ctx.userId, startedAt: new Date() } });
+    // Anexo: o que veio na tela; sem isso, o do modelo escolhido.
+    const anexo = d.media ? lerAnexo(d.media) : d.templateId ? await this.modelos.anexo(ctx.tenantId, d.templateId) : null;
+    const message = d.message || (d.templateId && !anexo ? await this.modelos.texto(ctx.tenantId, d.templateId) : '');
+    if (!anexo && message.length < 5) throw new DomainError('BROADCAST_EMPTY_MSG', 'Escreva a mensagem ou anexe um arquivo.');
+    if (anexo && !this.sender.media) throw new DomainError('WHATSAPP_NO_MEDIA', 'O WhatsApp conectado não manda anexos. Use o WhatsApp por QR Code (Evolution).');
+    const b = await this.prisma.broadcast.create({
+      data: {
+        tenantId: ctx.tenantId, name: d.name, message, segment: d.segment, status: 'enviando', total: alvos.length, createdById: ctx.userId, startedAt: new Date(),
+        ...(anexo ? { mediaKind: anexo.kind, mediaName: anexo.name, mediaMime: anexo.mime, mediaData: new Uint8Array(anexo.data) } : {}),
+      },
+      select: { id: true },
+    });
     await this.prisma.broadcastRecipient.createMany({ data: alvos.map((a) => ({ tenantId: ctx.tenantId, broadcastId: b.id, customerId: a.id, name: a.name, phone: a.phone })), skipDuplicates: true });
-    await this.audit.record(ctx, 'broadcast.send', 'broadcast', b.id, { nome: d.name, pessoas: alvos.length, grupo: d.segment.kind });
+    await this.audit.record(ctx, 'broadcast.send', 'broadcast', b.id, { nome: d.name, pessoas: alvos.length, grupo: d.segment.kind, anexo: anexo?.kind ?? null });
     void this.rodar(b.id, ctx.tenantId, ctx.userId);
     return { id: b.id, total: alvos.length };
   }
@@ -137,14 +157,22 @@ export class BroadcastService {
     this.rodando.add(id);
     try {
       let seguidas = 0;
+      const comAnexo = await this.prisma.broadcast.findFirst({ where: { id, tenantId }, select: { mediaKind: true, mediaName: true, mediaMime: true, mediaData: true } });
+      const anexo = comAnexo?.mediaKind && comAnexo.mediaData ? { kind: comAnexo.mediaKind as 'imagem', name: comAnexo.mediaName ?? 'arquivo', mime: comAnexo.mediaMime ?? 'application/octet-stream', data: Buffer.from(comAnexo.mediaData) } : null;
       for (;;) {
-        const b = await this.prisma.broadcast.findFirst({ where: { id, tenantId } });
+        const b = await this.prisma.broadcast.findFirst({ where: { id, tenantId }, omit: { mediaData: true } });
         if (!b || b.status !== 'enviando') return;
         const r = await this.prisma.broadcastRecipient.findFirst({ where: { broadcastId: id, tenantId, status: 'pendente' }, orderBy: { name: 'asc' } });
         if (!r) break;
         const c = r.customerId ? await this.prisma.customer.findFirst({ where: { id: r.customerId, tenantId }, select: { cashbackBalance: true, allowWhatsapp: true, active: true } }) : null;
         const pode = !c || (c.allowWhatsapp && c.active);
-        const res = pode ? await this.sender.sendText(r.phone, personalizar(b.message, r.name, num(c?.cashbackBalance)), { tenantId, author: 'sistema', userId }) : ({ ok: false, reason: 'Pediu para não receber mensagens.' } as const);
+        const texto = personalizar(b.message, r.name, num(c?.cashbackBalance));
+        const meta = { tenantId, author: 'sistema' as const, userId };
+        const res = !pode
+          ? ({ ok: false, reason: 'Pediu para não receber mensagens.' } as const)
+          : anexo
+            ? await this.sender.sendMedia(r.phone, anexo, texto, meta)
+            : await this.sender.sendText(r.phone, texto, meta);
         await this.prisma.broadcastRecipient.update({ where: { id: r.id }, data: res.ok ? { status: 'enviado', sentAt: new Date() } : { status: 'falhou', error: res.reason.slice(0, 200) } });
         await this.prisma.broadcast.update({ where: { id }, data: res.ok ? { sent: { increment: 1 } } : { failed: { increment: 1 } } });
         seguidas = res.ok || !pode ? 0 : seguidas + 1;
