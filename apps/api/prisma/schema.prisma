@@ -1816,7 +1816,7 @@ model Broadcast {
   name        String
   message     String
   segment     Json
-  /// rascunho | enviando | concluido | cancelado
+  /// agendado | enviando | pausado | concluido | cancelado
   status      String    @default("rascunho")
   total       Int       @default(0)
   sent        Int       @default(0)
@@ -1830,6 +1830,16 @@ model Broadcast {
   mediaName   String?   @map("media_name")
   mediaMime   String?   @map("media_mime")
   mediaData   Bytes?    @map("media_data")
+  /// Começa sozinho nesta data/hora.
+  scheduledAt DateTime? @map("scheduled_at") @db.Timestamptz(6)
+  /// Ritmo (como na Aritana/Widezap): intervalo aleatório, limite diário, horário, dias e lotes. Vazio = ritmo fixo antigo.
+  pacing      Json?
+  nextAt      DateTime? @map("next_at") @db.Timestamptz(6)
+  dayDate     String?   @map("day_date")
+  daySent     Int       @default(0) @map("day_sent")
+  batchSent   Int       @default(0) @map("batch_sent")
+  /// Quando a pessoa responder, a IA atende (senão, fica para a equipe).
+  aiOnReply   Boolean   @default(true) @map("ai_on_reply")
 
   @@index([tenantId, createdAt])
   @@map("broadcast")

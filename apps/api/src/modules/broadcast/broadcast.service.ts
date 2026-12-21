@@ -1,13 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
-import { addDays, broadcastSegmentSchema, type AdsReport, type Broadcast, type BroadcastInput, type BroadcastPreview, type BroadcastSegment } from '@mercearia/contracts';
+import { addDays, broadcastPacingSchema, broadcastSegmentSchema, type BroadcastPacing, type AdsReport, type Broadcast, type BroadcastInput, type BroadcastPreview, type BroadcastSegment } from '@mercearia/contracts';
 import { AuditService } from '../../common/audit.service';
 import { ConflictError, DomainError, NotFoundError } from '../../common/errors/domain-error';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { runWithContextScope, setContext, type RequestContext } from '../../common/tenancy/request-context';
 import { WhatsappSender } from '../notify/whatsapp.sender';
 import { lerAnexo, TemplatesService } from './templates';
+import { amanha, dentroDaJanela, esperaMs, hojeBR, proximaAbertura } from './ritmo';
 
 const num = (v: Prisma.Decimal | number | null | undefined) => Number(v ?? 0);
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -78,9 +79,14 @@ export class BroadcastService {
       ? Prisma.sql`AND EXISTS (SELECT 1 FROM sale_item si JOIN sale s ON s.id = si.sale_id WHERE s.customer_id = c.id AND s.status = 'completed' AND si.category_id = ${seg.categoryId})`
       : Prisma.empty;
     return this.prisma.$queryRaw<Alvo[]>`
-      SELECT c.id, c.name, c.phone, c.cashback_balance AS cashback FROM customer c
-       WHERE c.tenant_id = ${tenantId} AND c.active AND c.allow_whatsapp AND c.phone IS NOT NULL AND length(c.phone) >= 12 ${filtro} ${categoria}
-       ORDER BY c.name LIMIT ${LIMITE + 1}`;
+      SELECT DISTINCT ON (x.phone) x.id, x.name, x.phone, x.cashback FROM (
+        SELECT c.id, c.name, c.cashback_balance AS cashback,
+               CASE WHEN length(regexp_replace(c.phone, '[^0-9]', '', 'g')) IN (10, 11) THEN '55' || regexp_replace(c.phone, '[^0-9]', '', 'g')
+                    ELSE regexp_replace(c.phone, '[^0-9]', '', 'g') END AS phone
+          FROM customer c
+         WHERE c.tenant_id = ${tenantId} AND c.active AND c.allow_whatsapp AND c.phone IS NOT NULL ${filtro} ${categoria}
+      ) x WHERE length(x.phone) >= 12
+       ORDER BY x.phone, x.name LIMIT ${LIMITE + 1}`;
   }
 
   async preview(ctx: RequestContext, seg: BroadcastSegment): Promise<BroadcastPreview> {
@@ -108,6 +114,10 @@ export class BroadcastService {
       failed: b.failed,
       createdAt: b.createdAt.toISOString(),
       finishedAt: b.finishedAt?.toISOString() ?? null,
+      scheduledAt: b.scheduledAt?.toISOString() ?? null,
+      nextAt: b.nextAt?.toISOString() ?? null,
+      pacing: b.pacing ? (broadcastPacingSchema.safeParse(b.pacing).data ?? null) : null,
+      aiOnReply: b.aiOnReply,
       media: b.mediaKind ? { kind: b.mediaKind as 'imagem', name: b.mediaName ?? 'arquivo' } : null,
       salesAfter: Number(res.get(b.id)?.n ?? 0),
       revenueAfter: Math.round(num(res.get(b.id)?.v) * 100) / 100,
@@ -122,7 +132,10 @@ export class BroadcastService {
   /** Cria o disparo, congela a lista de quem recebe e começa a enviar em segundo plano. */
   async send(ctx: RequestContext, d: BroadcastInput) {
     if (!this.sender.enabled) throw new DomainError('WHATSAPP_OFF', 'O WhatsApp ainda não está conectado. Configure as chaves no servidor antes de disparar.');
-    if (await this.prisma.broadcast.count({ where: { tenantId: ctx.tenantId, status: 'enviando' } })) throw new ConflictError('BROADCAST_RUNNING', 'Já tem um disparo em andamento. Espere terminar ou cancele.');
+    const quando = d.scheduledAt ? new Date(d.scheduledAt) : null;
+    const agendar = !!quando && quando.getTime() > Date.now() + 30_000;
+    if (!agendar && !d.pacing && (await this.prisma.broadcast.count({ where: { tenantId: ctx.tenantId, status: 'enviando', pacing: { equals: Prisma.DbNull } } })))
+      throw new ConflictError('BROADCAST_RUNNING', 'Já tem um disparo rápido em andamento. Espere terminar, pause, ou use as configurações de envio (intervalo e horário).');
     const alvos = await this.alvos(ctx.tenantId, d.segment);
     if (!alvos.length) throw new DomainError('BROADCAST_EMPTY', 'Ninguém se encaixa nesse grupo.');
     if (alvos.length > LIMITE) throw new DomainError('BROADCAST_TOO_BIG', `O grupo passa de ${LIMITE} pessoas. Aperte o filtro e divida em mais de um disparo.`);
@@ -133,19 +146,38 @@ export class BroadcastService {
     if (anexo && !this.sender.media) throw new DomainError('WHATSAPP_NO_MEDIA', 'O WhatsApp conectado não manda anexos. Use o WhatsApp por QR Code (Evolution).');
     const b = await this.prisma.broadcast.create({
       data: {
-        tenantId: ctx.tenantId, name: d.name, message, segment: d.segment, status: 'enviando', total: alvos.length, createdById: ctx.userId, startedAt: new Date(),
+        tenantId: ctx.tenantId, name: d.name, message, segment: d.segment, total: alvos.length, createdById: ctx.userId,
+        status: agendar ? 'agendado' : 'enviando', scheduledAt: agendar ? quando : null, startedAt: agendar ? null : new Date(),
+        pacing: d.pacing ?? Prisma.DbNull, aiOnReply: d.aiOnReply,
         ...(anexo ? { mediaKind: anexo.kind, mediaName: anexo.name, mediaMime: anexo.mime, mediaData: new Uint8Array(anexo.data) } : {}),
       },
       select: { id: true },
     });
     await this.prisma.broadcastRecipient.createMany({ data: alvos.map((a) => ({ tenantId: ctx.tenantId, broadcastId: b.id, customerId: a.id, name: a.name, phone: a.phone })), skipDuplicates: true });
     await this.audit.record(ctx, 'broadcast.send', 'broadcast', b.id, { nome: d.name, pessoas: alvos.length, grupo: d.segment.kind, anexo: anexo?.kind ?? null });
-    void this.rodar(b.id, ctx.tenantId, ctx.userId);
-    return { id: b.id, total: alvos.length };
+    if (!agendar) void this.rodar(b.id, ctx.tenantId, ctx.userId);
+    return { id: b.id, total: alvos.length, status: agendar ? 'agendado' : 'enviando' };
+  }
+
+  async pause(ctx: RequestContext, id: string) {
+    const r = await this.prisma.broadcast.updateMany({ where: { id, tenantId: ctx.tenantId, status: { in: ['enviando', 'agendado'] } }, data: { status: 'pausado' } });
+    if (!r.count) throw new NotFoundError('disparo em andamento', id);
+    await this.audit.record(ctx, 'broadcast.pause', 'broadcast', id);
+    return { ok: true };
+  }
+
+  async resume(ctx: RequestContext, id: string) {
+    const b = await this.prisma.broadcast.findFirst({ where: { id, tenantId: ctx.tenantId, status: 'pausado' }, select: { id: true, scheduledAt: true, startedAt: true } });
+    if (!b) throw new NotFoundError('disparo pausado', id);
+    const agendado = !b.startedAt && b.scheduledAt && b.scheduledAt > new Date();
+    await this.prisma.broadcast.update({ where: { id }, data: agendado ? { status: 'agendado' } : { status: 'enviando', startedAt: b.startedAt ?? new Date(), nextAt: null } });
+    await this.audit.record(ctx, 'broadcast.resume', 'broadcast', id);
+    if (!agendado) void this.rodar(id, ctx.tenantId, ctx.userId);
+    return { ok: true };
   }
 
   async cancel(ctx: RequestContext, id: string) {
-    const r = await this.prisma.broadcast.updateMany({ where: { id, tenantId: ctx.tenantId, status: 'enviando' }, data: { status: 'cancelado', finishedAt: new Date() } });
+    const r = await this.prisma.broadcast.updateMany({ where: { id, tenantId: ctx.tenantId, status: { in: ['enviando', 'agendado', 'pausado'] } }, data: { status: 'cancelado', finishedAt: new Date() } });
     if (!r.count) throw new NotFoundError('disparo em andamento', id);
     await this.audit.record(ctx, 'broadcast.cancel', 'broadcast', id);
     return { ok: true };
@@ -162,6 +194,29 @@ export class BroadcastService {
       for (;;) {
         const b = await this.prisma.broadcast.findFirst({ where: { id, tenantId }, omit: { mediaData: true } });
         if (!b || b.status !== 'enviando') return;
+        const ritmo: BroadcastPacing | null = b.pacing ? (broadcastPacingSchema.safeParse(b.pacing).data ?? null) : null;
+        if (ritmo) {
+          const agora = new Date();
+          // Esperando o intervalo / a pausa do lote: cochila no máximo 30s e confere de novo (pausar e cancelar valem na hora).
+          if (b.nextAt && b.nextAt > agora) {
+            await espera(Math.min(30_000, b.nextAt.getTime() - agora.getTime()));
+            continue;
+          }
+          if (!dentroDaJanela(ritmo, agora)) {
+            await this.prisma.broadcast.update({ where: { id }, data: { nextAt: proximaAbertura(ritmo, agora) ?? new Date(agora.getTime() + 3600_000) } });
+            continue;
+          }
+          const hoje = hojeBR(agora);
+          if (b.dayDate !== hoje) {
+            await this.prisma.broadcast.update({ where: { id }, data: { dayDate: hoje, daySent: 0 } });
+            b.daySent = 0;
+          }
+          if (ritmo.dailyLimit && b.daySent >= ritmo.dailyLimit) {
+            // Bateu o limite do dia: volta na abertura de amanhã.
+            await this.prisma.broadcast.update({ where: { id }, data: { nextAt: proximaAbertura(ritmo, amanha(agora)) ?? amanha(agora) } });
+            continue;
+          }
+        }
         const r = await this.prisma.broadcastRecipient.findFirst({ where: { broadcastId: id, tenantId, status: 'pendente' }, orderBy: { name: 'asc' } });
         if (!r) break;
         const c = r.customerId ? await this.prisma.customer.findFirst({ where: { id: r.customerId, tenantId }, select: { cashbackBalance: true, allowWhatsapp: true, active: true } }) : null;
@@ -175,13 +230,18 @@ export class BroadcastService {
             : await this.sender.sendText(r.phone, texto, meta);
         await this.prisma.broadcastRecipient.update({ where: { id: r.id }, data: res.ok ? { status: 'enviado', sentAt: new Date() } : { status: 'falhou', error: res.reason.slice(0, 200) } });
         await this.prisma.broadcast.update({ where: { id }, data: res.ok ? { sent: { increment: 1 } } : { failed: { increment: 1 } } });
+        if (res.ok) await this.aposEnvio(tenantId, r.phone, b.aiOnReply);
         seguidas = res.ok || !pode ? 0 : seguidas + 1;
         if (seguidas >= 8) {
           await this.prisma.broadcast.update({ where: { id }, data: { status: 'cancelado', finishedAt: new Date() } });
           this.logger.error(`disparo ${id} parou: 8 falhas seguidas (${res.ok ? '' : res.reason})`);
           return;
         }
-        await espera(this.pausa);
+        if (ritmo && pode) {
+          const lote = b.batchSent + 1;
+          const fechou = !!ritmo.batchSize && lote >= ritmo.batchSize;
+          await this.prisma.broadcast.update({ where: { id }, data: { daySent: { increment: 1 }, batchSent: fechou ? 0 : lote, nextAt: new Date(Date.now() + esperaMs(ritmo, fechou)) } });
+        } else if (!ritmo) await espera(this.pausa);
       }
       await this.prisma.broadcast.updateMany({ where: { id, status: 'enviando' }, data: { status: 'concluido', finishedAt: new Date() } });
     } catch (e) {
@@ -191,9 +251,17 @@ export class BroadcastService {
     }
   }
 
-  /** Disparo que ficou pela metade (servidor reiniciou) continua de onde parou. */
+  /** Quando a pessoa responder: a IA atende (ou fica para a equipe). */
+  private async aposEnvio(tenantId: string, phone: string, ia: boolean) {
+    await this.prisma.waConversation
+      .updateMany({ where: { tenantId, phone }, data: ia ? { aiEnabled: true, aiPausedByHuman: false, aiReplies: 0, needsHuman: false } : { aiEnabled: false } })
+      .catch(() => undefined);
+  }
+
+  /** Disparo que ficou pela metade (servidor reiniciou) continua de onde parou; agendado que chegou a hora começa. */
   @Cron('20 * * * * *')
   async retomar() {
+    await this.prisma.broadcast.updateMany({ where: { status: 'agendado', scheduledAt: { lte: new Date() } }, data: { status: 'enviando', startedAt: new Date() } });
     const parados = await this.prisma.broadcast.findMany({ where: { status: 'enviando', id: { notIn: [...this.rodando] } }, select: { id: true, tenantId: true, createdById: true } });
     for (const b of parados) {
       runWithContextScope(() => {

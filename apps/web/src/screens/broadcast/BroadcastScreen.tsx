@@ -5,8 +5,9 @@ import { api, fetchFeatures } from '../../lib/api';
 import { Drawer, Empty, ErrorBox, Field, Loading, PageHeader } from '../../components/ui';
 import { formatDateTime } from '../../components/format';
 import { corpoDoAnexo, MensagemComAnexo, Modelos, type Anexo } from './Modelos';
+import { corpoDoEnvio, problemaNoEnvio, QuandoEComo, resumoDisparo, useConfigEnvio } from './Envio';
 
-const COR: Record<Broadcast['status'], string> = { rascunho: 'bg-slate-100 text-slate-600', enviando: 'bg-amber-100 text-amber-800', concluido: 'bg-emerald-100 text-emerald-800', cancelado: 'bg-red-100 text-red-700' };
+const COR: Record<Broadcast['status'], string> = { rascunho: 'bg-slate-100 text-slate-600', agendado: 'bg-sky-100 text-sky-800', pausado: 'bg-slate-200 text-slate-700', enviando: 'bg-amber-100 text-amber-800', concluido: 'bg-emerald-100 text-emerald-800', cancelado: 'bg-red-100 text-red-700' };
 const COM_DIAS: BroadcastSegmentKind[] = ['sumidos', 'recentes'];
 
 /** Disparos de WhatsApp para grupos de clientes e o resultado dos anúncios (de onde vieram cadastros e pedidos). */
@@ -28,11 +29,11 @@ export function Disparos() {
   const [novo, setNovo] = useState(false);
   const [ver, setVer] = useState<Broadcast | null>(null);
   const recursos = useQuery({ queryKey: ['features'], queryFn: fetchFeatures });
-  const q = useQuery({ queryKey: ['disparos'], queryFn: () => api<Broadcast[]>('/broadcasts'), refetchInterval: (r) => (r.state.data?.some((b) => b.status === 'enviando') ? 4000 : false) });
-  const cancelar = useMutation({ mutationFn: (id: string) => api(`/broadcasts/${id}/cancel`, { method: 'POST' }), onSuccess: () => qc.invalidateQueries({ queryKey: ['disparos'] }) });
+  const q = useQuery({ queryKey: ['disparos'], queryFn: () => api<Broadcast[]>('/broadcasts'), refetchInterval: (r) => (r.state.data?.some((b) => b.status === 'enviando' || b.status === 'agendado') ? 5000 : false) });
+  const acao = useMutation({ mutationFn: ({ id, a }: { id: string; a: 'pause' | 'resume' | 'cancel' }) => api(`/broadcasts/${id}/${a}`, { method: 'POST' }), onSuccess: () => qc.invalidateQueries({ queryKey: ['disparos'] }) });
   return (
     <>
-      <ErrorBox error={q.error ?? cancelar.error} />
+      <ErrorBox error={q.error ?? acao.error} />
       {recursos.data && !recursos.data.whatsapp && <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">O WhatsApp ainda não está conectado neste servidor. Dá para montar o grupo e ver quantas pessoas entram, mas o envio só funciona depois de configurar as chaves (Z-API ou API oficial) no servidor.</div>}
       <div className="flex justify-end"><button className="btn-primary" onClick={() => setNovo(true)}>Novo disparo</button></div>
       <div className="card overflow-x-auto">
@@ -42,20 +43,24 @@ export function Disparos() {
             <tbody>
               {q.data.map((b) => (
                 <tr key={b.id}>
-                  <td><button className="text-left font-medium text-brand hover:underline" onClick={() => setVer(b)}>{b.name}</button><div className="text-xs text-ink-soft">{formatDateTime(b.createdAt)}</div></td>
+                  <td><button className="text-left font-medium text-brand hover:underline" onClick={() => setVer(b)}>{b.name}</button><div className="text-xs text-ink-soft">{formatDateTime(b.createdAt)}</div><div className="text-xs text-ink-soft">{resumoDisparo(b)}</div></td>
                   <td className="text-sm">{b.media && <span title={b.media.name}>📎 </span>}{BROADCAST_SEGMENTS[b.segment.kind]}{COM_DIAS.includes(b.segment.kind) ? ` (${b.segment.days} dias)` : ''}</td>
                   <td><span className={`rounded-full px-2 py-0.5 text-xs ${COR[b.status]}`}>{b.status === 'concluido' ? 'concluído' : b.status}</span></td>
                   <td className="text-right tabular-nums">{b.sent} / {b.total}</td>
                   <td className="text-right tabular-nums">{b.failed || '—'}</td>
                   <td className="text-right tabular-nums">{b.salesAfter ? `${b.salesAfter} · ${formatMoney(b.revenueAfter)}` : '—'}</td>
-                  <td className="text-right">{b.status === 'enviando' && <button className="text-sm text-red-600 hover:underline" onClick={() => window.confirm('Parar este disparo? Quem já recebeu continua com a mensagem.') && cancelar.mutate(b.id)}>Parar</button>}</td>
+                  <td className="space-x-3 whitespace-nowrap text-right text-sm">
+                    {(b.status === 'enviando' || b.status === 'agendado') && <button className="text-brand hover:underline" onClick={() => acao.mutate({ id: b.id, a: 'pause' })}>Pausar</button>}
+                    {b.status === 'pausado' && <button className="text-brand hover:underline" onClick={() => acao.mutate({ id: b.id, a: 'resume' })}>Retomar</button>}
+                    {['enviando', 'agendado', 'pausado'].includes(b.status) && <button className="text-red-600 hover:underline" onClick={() => window.confirm('Cancelar este disparo? Quem já recebeu continua com a mensagem; o resto não recebe mais.') && acao.mutate({ id: b.id, a: 'cancel' })}>Cancelar</button>}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
       </div>
-      <p className="text-sm text-ink-soft">Só recebe quem tem celular e não pediu para não receber mensagens. O envio é devagar de propósito (uma mensagem a cada poucos segundos) para o número não ser bloqueado. Pela API oficial da Meta, texto livre só chega para quem falou com a loja nas últimas 24 horas.</p>
+      <p className="text-sm text-ink-soft">Só recebe quem tem celular e não pediu para não receber mensagens. O envio segue as configurações de cada disparo (intervalo aleatório, horário, dias, limite diário e lotes) para o número não ser bloqueado. Dá para pausar e retomar. Pela API oficial da Meta, texto livre só chega para quem falou com a loja nas últimas 24 horas.</p>
       {novo && <Novo onClose={() => setNovo(false)} onDone={() => { setNovo(false); qc.invalidateQueries({ queryKey: ['disparos'] }); }} />}
       {ver && <Detalhe disparo={ver} onClose={() => setVer(null)} />}
     </>
@@ -66,13 +71,14 @@ function Novo({ onClose, onDone }: { onClose: () => void; onDone: () => void }) 
   const [nome, setNome] = useState('');
   const [msg, setMsg] = useState('Oi, {nome}! ');
   const [anexo, setAnexo] = useState<Anexo>(null);
+  const [envio, setEnvio] = useConfigEnvio();
   const [grupo, setGrupo] = useState<BroadcastSegmentKind>('membros');
   const [dias, setDias] = useState('60');
   const [categoria, setCategoria] = useState('');
   const categorias = useQuery({ queryKey: ['categorias'], queryFn: () => api<Category[]>('/categories') });
   const segment = { kind: grupo, days: Number(dias) || 60, categoryId: categoria || null };
   const previa = useQuery({ queryKey: ['disparo-previa', grupo, dias, categoria], queryFn: () => api<BroadcastPreview>('/broadcasts/preview', { method: 'POST', json: segment }) });
-  const enviar = useMutation({ mutationFn: () => api('/broadcasts', { method: 'POST', json: { name: nome, message: msg, segment, ...corpoDoAnexo(anexo) } }), onSuccess: onDone });
+  const enviar = useMutation({ mutationFn: () => api('/broadcasts', { method: 'POST', json: { name: nome, message: msg, segment, ...corpoDoAnexo(anexo), ...corpoDoEnvio(envio) } }), onSuccess: onDone });
   const exemplo = msg.replace(/\{nome\}/gi, (previa.data?.sample[0]?.name ?? 'Maria').split(' ')[0]!).replace(/\{cashback\}/gi, 'R$ 12,50');
   return (
     <Drawer title="Novo disparo" onClose={onClose} wide>
@@ -88,8 +94,10 @@ function Novo({ onClose, onDone }: { onClose: () => void; onDone: () => void }) 
         </div>
         <MensagemComAnexo msg={msg} setMsg={setMsg} anexo={anexo} setAnexo={setAnexo} hint="Use {nome} para o primeiro nome e {cashback} para o saldo de cashback." />
         <div className="rounded-lg bg-emerald-50 p-3 text-sm whitespace-pre-wrap"><div className="mb-1 text-xs text-ink-soft">Como chega:</div>{anexo && <div className="mb-1">📎 {anexo.de === 'modelo' ? anexo.name : anexo.media.name}</div>}{exemplo}</div>
+        <QuandoEComo c={envio} set={setEnvio} total={previa.data?.count} />
         <ErrorBox error={previa.error ?? enviar.error} />
-        <button className="btn-primary w-full" disabled={enviar.isPending || !previa.data?.count || (!anexo && msg.trim().length < 5)} onClick={() => window.confirm(`Enviar agora para ${previa.data!.count} pessoas?`) && enviar.mutate()}>Enviar agora</button>
+        <button className="btn-primary w-full" disabled={enviar.isPending || !previa.data?.count || (!anexo && msg.trim().length < 5) || nome.trim().length < 2 || !!problemaNoEnvio(envio)} onClick={() => window.confirm(`${envio.agendar ? 'Agendar' : 'Começar'} o envio para ${previa.data!.count} pessoas?`) && enviar.mutate()}>{envio.agendar ? 'Agendar envio' : 'Começar envio'}</button>
+        {nome.trim().length < 2 && <p className="text-center text-xs text-ink-soft">Dê um nome ao disparo para liberar o botão.</p>}
       </div>
     </Drawer>
   );

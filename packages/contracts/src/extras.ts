@@ -211,6 +211,26 @@ export interface WaTemplate {
   updatedAt: string;
 }
 
+/** Ritmo do disparo (o mesmo da Aritana): imita uma pessoa enviando para o número não ser bloqueado. */
+export const broadcastPacingSchema = z
+  .object({
+    intervalMinS: z.coerce.number().int().min(5).max(3600),
+    intervalMaxS: z.coerce.number().int().min(5).max(3600),
+    /** Vazio = sem limite. */
+    dailyLimit: z.coerce.number().int().min(1).max(5000).nullish(),
+    start: z.string().regex(/^\d{2}:\d{2}$/),
+    end: z.string().regex(/^\d{2}:\d{2}$/),
+    /** 0 = domingo … 6 = sábado. */
+    days: z.array(z.number().int().min(0).max(6)).min(1, 'Marque pelo menos um dia'),
+    /** Envia X mensagens e pausa Y minutos. */
+    batchSize: z.coerce.number().int().min(1).max(1000).nullish(),
+    batchPauseMin: z.coerce.number().int().min(1).max(720).nullish(),
+  })
+  .refine((p) => p.intervalMaxS >= p.intervalMinS, { message: 'O intervalo máximo tem que ser maior que o mínimo', path: ['intervalMaxS'] })
+  .refine((p) => p.end > p.start, { message: 'A hora de fim tem que ser depois da hora de início', path: ['end'] });
+export type BroadcastPacing = z.infer<typeof broadcastPacingSchema>;
+export const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'] as const;
+
 export const broadcastSchema = z
   .object({
     name: z.string().trim().min(2, 'Dê um nome ao disparo').max(80),
@@ -220,6 +240,12 @@ export const broadcastSchema = z
     /** Modelo usado: se não vier anexo próprio, vai o anexo do modelo. */
     templateId: z.string().uuid().nullish(),
     media: waMediaSchema.nullish(),
+    /** Começa sozinho nesta data/hora (ISO). */
+    scheduledAt: z.string().datetime({ offset: true }).nullish(),
+    /** Vazio = ritmo fixo (uma a cada poucos segundos). */
+    pacing: broadcastPacingSchema.nullish(),
+    /** Quando a pessoa responder, a IA atende. */
+    aiOnReply: z.boolean().default(true),
   })
   .refine((d) => d.message.length >= 5 || !!d.media || !!d.templateId, { message: 'Escreva a mensagem ou anexe um arquivo', path: ['message'] });
 export type BroadcastInput = z.infer<typeof broadcastSchema>;
@@ -229,7 +255,11 @@ export interface Broadcast {
   name: string;
   message: string;
   segment: BroadcastSegment;
-  status: 'rascunho' | 'enviando' | 'concluido' | 'cancelado';
+  status: 'rascunho' | 'agendado' | 'enviando' | 'pausado' | 'concluido' | 'cancelado';
+  scheduledAt: string | null;
+  nextAt: string | null;
+  pacing: BroadcastPacing | null;
+  aiOnReply: boolean;
   total: number;
   sent: number;
   failed: number;

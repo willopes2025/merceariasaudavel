@@ -6,6 +6,7 @@ import { api, can } from '../../lib/api';
 import { Drawer, Empty, ErrorBox, Field, Loading, PageHeader } from '../../components/ui';
 import { Disparos } from '../broadcast/BroadcastScreen';
 import { corpoDoAnexo, MensagemComAnexo, Modelos, type Anexo } from '../broadcast/Modelos';
+import { corpoDoEnvio, problemaNoEnvio, QuandoEComo, useConfigEnvio } from '../broadcast/Envio';
 import { Atendimento, Configurar as ConfigurarIa, type Status } from '../whatsapp/WhatsappScreen';
 import { Etapas, Gatilhos } from './FunnelSettings';
 import { Avatar, fone, tempo, useFunis } from './deal';
@@ -292,16 +293,17 @@ function EnvioLote({ funis }: { funis: FunnelRow[] }) {
   const [nome, setNome] = useState('');
   const [msg, setMsg] = useState('Oi, {nome}! ');
   const [anexo, setAnexo] = useState<Anexo>(null);
+  const [envio, setEnvio] = useConfigEnvio();
   const [ok, setOk] = useState<string | null>(null);
   const segment = { kind: 'funil' as const, days: 60, funnelId: funilId, stageIds: etapas };
   const previa = useQuery({ queryKey: ['lote-previa', funilId, etapas], queryFn: () => api<BroadcastPreview>('/broadcasts/preview', { method: 'POST', json: segment }), enabled: !!funilId });
   const enviar = useMutation({
-    mutationFn: () => api<{ id: string; total: number }>('/broadcasts', { method: 'POST', json: { name: nome || `Lote · ${funil?.name}`, message: msg, segment, ...corpoDoAnexo(anexo) } }),
-    onSuccess: (r) => { setOk(`Envio começou para ${r.total} pessoa(s). Acompanhe na aba Disparos.`); void qc.invalidateQueries({ queryKey: ['disparos'] }); },
+    mutationFn: () => api<{ id: string; total: number }>('/broadcasts', { method: 'POST', json: { name: nome || `Lote · ${funil?.name}`, message: msg, segment, ...corpoDoAnexo(anexo), ...corpoDoEnvio(envio) } }),
+    onSuccess: (r) => { setOk(`${envio.agendar ? 'Envio agendado' : 'Envio começou'} para ${r.total} pessoa(s). Acompanhe, pause ou cancele na aba Disparos.`); void qc.invalidateQueries({ queryKey: ['disparos'] }); },
   });
   return (
     <div className="max-w-3xl space-y-4 text-sm">
-      <p className="text-ink-soft">Mande a mesma mensagem para os cards de um funil (todas as etapas ou só as que você marcar; os perdidos ficam fora). Vai um por um, com pausa, e fica registrado na conversa de cada pessoa. Quem pediu para não receber fica fora.</p>
+      <p className="text-ink-soft">Mande a mesma mensagem para os cards de um funil (todas as etapas ou só as que você marcar; os perdidos ficam fora). Vai um por um, no ritmo das configurações de envio, e fica registrado na conversa de cada pessoa. Quem pediu para não receber fica fora.</p>
       <Field label="Funil">
         <select className="input" value={funilId} onChange={(e) => { setFunilId(e.target.value); setEtapas([]); }}>{funis.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select>
       </Field>
@@ -323,9 +325,10 @@ function EnvioLote({ funis }: { funis: FunnelRow[] }) {
       <div className="rounded-lg bg-slate-50 p-3">
         {previa.isLoading ? 'Contando…' : previa.data ? <><b>{previa.data.count}</b> pessoa(s) recebem.{previa.data.sample.length ? ` Ex.: ${previa.data.sample.map((s) => s.name).join(', ')}.` : ''}</> : null}
       </div>
+      <QuandoEComo c={envio} set={setEnvio} total={previa.data?.count} />
       <ErrorBox error={previa.error ?? enviar.error} />
       {ok && <p className="text-emerald-700">{ok}</p>}
-      <button className="btn-primary" disabled={!previa.data?.count || (!anexo && msg.trim().length < 5) || enviar.isPending} onClick={() => { if (confirm(`Enviar para ${previa.data?.count} pessoa(s)?`)) enviar.mutate(); }}>Enviar</button>
+      <button className="btn-primary" disabled={!previa.data?.count || (!anexo && msg.trim().length < 5) || !!problemaNoEnvio(envio) || enviar.isPending} onClick={() => { if (confirm(`${envio.agendar ? 'Agendar' : 'Começar'} o envio para ${previa.data?.count} pessoa(s)?`)) enviar.mutate(); }}>{envio.agendar ? 'Agendar envio' : 'Começar envio'}</button>
     </div>
   );
 }

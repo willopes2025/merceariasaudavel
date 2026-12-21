@@ -42,6 +42,18 @@ export class BroadcastController {
   }
 
   @RequiresPermission(PERMISSIONS.campaignManage)
+  @Post(':id/pause')
+  pause(@Ctx() ctx: RequestContext, @Param('id', uuid) id: string) {
+    return this.service.pause(ctx, id);
+  }
+
+  @RequiresPermission(PERMISSIONS.campaignManage)
+  @Post(':id/resume')
+  resume(@Ctx() ctx: RequestContext, @Param('id', uuid) id: string) {
+    return this.service.resume(ctx, id);
+  }
+
+  @RequiresPermission(PERMISSIONS.campaignManage)
   @Post(':id/cancel')
   cancel(@Ctx() ctx: RequestContext, @Param('id', uuid) id: string) {
     return this.service.cancel(ctx, id);

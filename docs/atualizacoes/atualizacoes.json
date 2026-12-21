@@ -1,10 +1,10 @@
 {
-  "atualizadoEm": "2026-12-21T13:00:00-03:00",
+  "atualizadoEm": "2026-12-21T14:00:00-03:00",
   "sistema": "mercearia.wideic.com",
   "entregas": [
     {
       "data": "2026-12-21",
-      "titulo": "Modelos de mensagem e anexos nos envios",
+      "titulo": "Modelos, anexos e ritmo dos envios",
       "itens": [
         {
           "area": "WhatsApp e CRM",
@@ -17,6 +17,22 @@
         {
           "area": "WhatsApp e CRM",
           "texto": "Envios em lote passam a incluir os cards ganhos (só os perdidos ficam fora) e, se o card não tem telefone, usam o celular do cadastro do parceiro ou da cliente. No funil de Parceiros (nutris e personais), a etapa \"Parceiro ativo\" mostrava \"0 pessoa(s) recebem\" e agora mostra os parceiros."
+        },
+        {
+          "area": "WhatsApp e CRM",
+          "texto": "Disparos e Envios em lote ganharam o bloco \"Quando e como\", igual ao da Aritana: agendar data e hora para começar sozinho; intervalo aleatório entre mensagens (padrão 90 a 180 segundos); limite diário (padrão 100); horário de início e fim (padrão 9h às 17h); dias permitidos (padrão segunda a sexta); e disparo em lotes (padrão 10 mensagens e pausa de 20 minutos). A tela mostra quantas mensagens cabem por dia e em quantos dias o grupo todo recebe."
+        },
+        {
+          "area": "WhatsApp e CRM",
+          "texto": "Novo \"Quando responderem\": marque para a IA atender quem responder ao disparo; desmarcado, a conversa fica para a equipe."
+        },
+        {
+          "area": "WhatsApp e CRM",
+          "texto": "Na lista de Disparos: botões Pausar, Retomar e Cancelar, situação \"agendado\" e \"pausado\", resumo do ritmo e a hora da próxima mensagem."
+        },
+        {
+          "area": "WhatsApp e CRM",
+          "texto": "Clientes com celular cadastrado sem o 55 na frente (ex.: 27 99999-0000) passam a entrar nos disparos."
         }
       ]
     },
