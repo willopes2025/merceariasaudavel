@@ -16,7 +16,7 @@
         },
         {
           "area": "WhatsApp e CRM",
-          "texto": "Envios em lote para o funil de Parceiros (nutris e personais) passam a encontrar o celular no cadastro do parceiro quando o card não tem telefone. Antes aparecia \"0 pessoa(s) recebem\"."
+          "texto": "Envios em lote passam a incluir os cards ganhos (só os perdidos ficam fora) e, se o card não tem telefone, usam o celular do cadastro do parceiro ou da cliente. No funil de Parceiros (nutris e personais), a etapa \"Parceiro ativo\" mostrava \"0 pessoa(s) recebem\" e agora mostra os parceiros."
         }
       ]
     },

@@ -47,7 +47,7 @@ export class BroadcastService {
 
   private async alvos(tenantId: string, seg: BroadcastSegment): Promise<Alvo[]> {
     if (seg.kind === 'funil') {
-      // Envio em lote: os cards em aberto das etapas escolhidas (um por telefone; quem pediu para não receber fica fora).
+      // Envio em lote: os cards (em aberto ou ganhos, nunca os perdidos) das etapas escolhidas (um por telefone; quem pediu para não receber fica fora).
       if (!seg.funnelId) return [];
       const etapas = seg.stageIds.length ? Prisma.sql`AND d.stage_id IN (${Prisma.join(seg.stageIds)})` : Prisma.empty;
       return this.prisma.$queryRaw<Alvo[]>`
@@ -58,7 +58,7 @@ export class BroadcastService {
                       ELSE regexp_replace(COALESCE(NULLIF(d.phone, ''), c.phone, p.phone), '[^0-9]', '', 'g') END AS phone,
                  COALESCE(c.cashback_balance, 0) AS cashback
             FROM deal d LEFT JOIN customer c ON c.id = d.customer_id LEFT JOIN partner p ON p.id = d.partner_id
-           WHERE d.tenant_id = ${tenantId} AND d.funnel_id = ${seg.funnelId} AND d.status = 'aberto' ${etapas}
+           WHERE d.tenant_id = ${tenantId} AND d.funnel_id = ${seg.funnelId} AND d.status <> 'perdido' ${etapas}
              AND (c.id IS NULL OR (c.active AND c.allow_whatsapp))
         ) x WHERE x.phone IS NOT NULL AND length(x.phone) >= 12
          ORDER BY x.phone, x.updated_at DESC LIMIT ${LIMITE + 1}`;

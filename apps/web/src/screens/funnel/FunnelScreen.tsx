@@ -301,13 +301,13 @@ function EnvioLote({ funis }: { funis: FunnelRow[] }) {
   });
   return (
     <div className="max-w-3xl space-y-4 text-sm">
-      <p className="text-ink-soft">Mande a mesma mensagem para os cards em aberto de um funil (todas as etapas ou só as que você marcar). Vai um por um, com pausa, e fica registrado na conversa de cada pessoa. Quem pediu para não receber fica fora.</p>
+      <p className="text-ink-soft">Mande a mesma mensagem para os cards de um funil (todas as etapas ou só as que você marcar; os perdidos ficam fora). Vai um por um, com pausa, e fica registrado na conversa de cada pessoa. Quem pediu para não receber fica fora.</p>
       <Field label="Funil">
         <select className="input" value={funilId} onChange={(e) => { setFunilId(e.target.value); setEtapas([]); }}>{funis.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select>
       </Field>
       {funil && (
         <fieldset>
-          <legend className="label">Etapas (nenhuma marcada = todas em aberto)</legend>
+          <legend className="label">Etapas (nenhuma marcada = todas, menos perdidos)</legend>
           <div className="flex flex-wrap gap-2">
             {funil.stages.filter((s) => s.outcome !== 'perdido').map((s) => (
               <label key={s.id} className={`flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 ring-1 ${etapas.includes(s.id) ? 'bg-brand text-white ring-brand' : 'bg-white ring-slate-300'}`}>
